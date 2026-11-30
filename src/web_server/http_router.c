@@ -9,6 +9,7 @@
 #include "../db/auth.h"
 #include "../db/cms_categories.h"
 #include "../db/cms_category_ranking.h"
+#include "../utils/entry_section.h"
 #include "../db/cms_entries.h"
 #include "../db/cms_entries_admin.h"
 #include "../db/cms_languages.h"
@@ -577,7 +578,8 @@ static void send_or_error(void *ctx, char *response, const char *method, int epo
 
 // Looks up db.entries.findOne({link, enabled: true}) and renders it via
 // entry_page() + buildPageWebSite(), used by both /page/<link>
-// (expected_type "page") and /blog/<link> (expected_type "blog"). Sends a
+// (expected_type "page") and a section's /blog/<link>, /news/<link>
+// (expected_type "blog", "news" - entry_section.h). Sends a
 // 404 if the entry doesn't exist, mongodb is not ready, or entry.type !=
 // expected_type. Takes ownership of `category_menu_html` (pass NULL for
 // non-blog pages).
@@ -591,6 +593,21 @@ static void serve_cms_entry(void *ctx, const char *link, const char *expected_ty
                              char *category_menu_html, int include_drafts, char *extra_html) {
     CmsEntry entry;
     if (mongodb_manager_is_ready() && cms_get_entry_by_link(link, lang, include_drafts, &entry)) {
+        // A section's entry asked for under another section - a blog post
+        // moved to the news, /blog/<link> of a news entry: 301 to where it is
+        // now, so old links and search engines follow it.
+        const EntrySection *moved_to = strcmp(entry.type, expected_type) != 0 &&
+                                       entry_section_for_type(expected_type)
+                                       ? entry_section_for_type(entry.type) : NULL;
+        if (moved_to) {
+            char location[600];
+            entry_url(location, sizeof(location), entry.type, link);
+            cms_entry_free(&entry);
+            free(category_menu_html);
+            free(extra_html);
+            send_or_error(ctx, build_permanent_redirect_response(location, epoch), method, epoch);
+            return;
+        }
         if (strcmp(entry.type, expected_type) != 0) {
             cms_entry_free(&entry);
             free(category_menu_html);
@@ -599,11 +616,13 @@ static void serve_cms_entry(void *ctx, const char *link, const char *expected_ty
             return;
         }
 
-        // For blog entries highlight the "/blog" menu item (section match).
-        // For pages use the full "/page/<link>" URL (menu items point to specific pages).
+        // A section's entry highlights its section's menu item ("/blog",
+        // "/news"); a page, its own "/page/<link>" (menu items point to
+        // specific pages).
         char current_url[256];
-        if (strcmp(expected_type, "blog") == 0)
-            snprintf(current_url, sizeof(current_url), "/blog");
+        const EntrySection *section = entry_section_for_type(expected_type);
+        if (section)
+            snprintf(current_url, sizeof(current_url), "%s", section->path);
         else
             snprintf(current_url, sizeof(current_url), "/page/%s", link);
 
@@ -643,7 +662,8 @@ static void serve_cms_entry(void *ctx, const char *link, const char *expected_ty
 static void qr_back_label(const char *back, const char *lang, char *out, size_t out_size) {
     snprintf(out, out_size, "Back");
     const char *link = NULL;
-    if (!strncmp(back, "/blog/", 6)) link = back + 6;
+    const char *rest = NULL;
+    if (entry_section_for_url(back, &rest) && rest[0] == '/') link = rest + 1;
     else if (!strncmp(back, "/page/", 6)) link = back + 6;
     if (!link || !*link || !mongodb_manager_is_ready()) return;
 
@@ -1132,7 +1152,8 @@ static void send_settings_general_page(void *ctx, HttpRequest *req, int epoch, c
     SiteHomeSettings stored = { 0 };
     char *stored_page = NULL;
     if (!home) {
-        stored.hide_home_blog = cms_get_hide_home_blog();
+        stored.hide_home_blog = cms_get_hide_home_section("blog");
+        stored.hide_home_news = cms_get_hide_home_section("news");
         cms_get_under_construction(&stored.under_construction, &stored_page);
         stored.under_construction_page = stored_page ? stored_page : "";
         stored.under_construction_authors = cms_get_under_construction_authors();
@@ -1147,14 +1168,14 @@ static void send_settings_general_page(void *ctx, HttpRequest *req, int epoch, c
     send_or_error(ctx, response, req->method, epoch);
 }
 
-// The routes that show the site's own content - home, pages, the blog and
+// The routes that show the site's own content - home, pages, the blog, the news and
 // the retro menu page - and so the ones the under-construction page stands
 // in for. Everything else stays reachable: /login and /dashboard, the
 // language/theme selectors, QR and gallery pages, CSS and static files (the
 // under-construction page's own images and styles among them).
 static int is_site_content_route(const char *url) {
     return strcmp(url, "/") == 0 || strncmp(url, "/page/", 6) == 0 ||
-           strcmp(url, "/blog") == 0 || strncmp(url, "/blog/", 6) == 0 ||
+           entry_section_for_url(url, NULL) != NULL ||
            strcmp(url, "/menu") == 0 || strcmp(url, "/search") == 0;
 }
 
@@ -1579,6 +1600,209 @@ static int blog_page_param(QueryParam *params, int count) {
 static int category_by_name(const void *a, const void *b) {
     const CmsCategoryItem *x = a, *y = b;
     return strcasecmp(x->name ? x->name : "", y->name ? y->name : "");
+}
+
+// The section a "<section path>/<link>/comments" POST is for, NULL for none.
+static const EntrySection *comment_post_section(const char *url) {
+    const char *rest = NULL;
+    const EntrySection *section = entry_section_for_url(url, &rest);
+    return section && rest[0] == '/' && rest[1] ? section : NULL;
+}
+
+// Drops from cats[0..*count) the categories no published entry of `type`
+// carries - the categories are shared by every section, but /news's bar
+// lists only the ones with news, /blog's only those with blog posts.
+static void keep_section_categories(const char *type, CmsCategoryItem *cats, size_t *count) {
+    char **ids = NULL;
+    size_t id_count = 0;
+    cms_section_category_ids(type, &ids, &id_count);
+    size_t kept = 0;
+    for (size_t i = 0; i < *count; i++) {
+        int used = 0;
+        for (size_t k = 0; !used && k < id_count; k++) used = cats[i].id && strcmp(cats[i].id, ids[k]) == 0;
+        if (used) {
+            cats[kept++] = cats[i];
+        } else {
+            free(cats[i].id);
+            free(cats[i].name);
+        }
+    }
+    *count = kept;
+    for (size_t k = 0; k < id_count; k++) free(ids[k]);
+    free(ids);
+}
+
+// The category bar of a section's pages: its categories, most visited
+// first, CATEGORY_MENU_MAX of them and "See more..." (`current_slug`, the
+// one being browsed, NULL for none).
+static char *section_category_menu(const EntrySection *section, const char *lang,
+                                   const char *current_slug, int epoch) {
+    CmsCategoryItem *cats = NULL;
+    size_t cat_count = 0;
+    cms_get_categories(lang, &cats, &cat_count);
+    keep_section_categories(section->type, cats, &cat_count);
+    category_ranking_sort(section->type, cats, cat_count);
+    char *menu = category_menu_render(cats, cat_count, current_slug, epoch, CATEGORY_MENU_MAX, section);
+    cms_categories_free(cats, cat_count);
+    return menu;
+}
+
+// GET on a section's pages (entry_section.h): `rest` is what follows its
+// path - "" the paged listing, "/category/<slug>" a category's, "/categories"
+// every category, "/<link>/comment" WAP's comment form, "/<link>" an entry.
+static void serve_section(void *ctx, HttpRequest *req, const EntrySection *section, const char *rest,
+                          QueryParam *params, int param_count, const char *content_lang) {
+    int epoch = resolve_epoch(req);
+    const char *path = section->path;
+
+    if (rest[0] == '\0') {
+        int page = blog_page_param(params, param_count);
+        int found = 0;
+        char *content = page ? blog_list(epoch, content_lang, section, path, page, &found) : NULL;
+        if (!found) {
+            free(content);
+            send_error_response(ctx, 404, "404 Not Found", epoch);
+            return;
+        }
+        char *cat_menu = section_category_menu(section, content_lang, NULL, epoch);
+        char *title = page > 1 ? render_template("{{SITE_NAME}} - %s - Page %d", section->name, page)
+                               : render_template("{{SITE_NAME}} - %s", section->name);
+        char *body = buildBlogListWebSiteAtUrl(epoch, title ? title : section->name, content, path, cat_menu);
+        free(title);
+        char *response = body ? build_epoch_response(body, "", epoch) : NULL;
+        free(body);
+        send_or_error(ctx, response, req->method, epoch);
+        return;
+    }
+
+    if (strncmp(rest, "/category/", 10) == 0 && rest[10] != '\0') {
+        const char *cat_slug = rest + 10;
+        CmsCategoryItem *cats = NULL;
+        size_t cat_count = 0;
+        cms_get_categories(content_lang, &cats, &cat_count);
+        char *cat_id = NULL, *cat_name = NULL;
+        for (size_t i = 0; i < cat_count && !cat_id; i++) {
+            char *slug = slugify(cats[i].name);
+            if (slug && strcmp(slug, cat_slug) == 0) {
+                cat_id   = strdup(cats[i].id);
+                cat_name = strdup(cats[i].name);
+            }
+            free(slug);
+        }
+        cms_categories_free(cats, cat_count);
+
+        int page = blog_page_param(params, param_count);
+        int found = 0;
+        char *content = NULL;
+        if (cat_id && page) {
+            char *base_url = render_template("%s/category/%s", path, cat_slug);
+            content = base_url ? blog_list_category(epoch, content_lang, section, cat_id, base_url, page, &found)
+                               : NULL;
+            free(base_url);
+        }
+        free(cat_id);
+        if (!found) {
+            free(content);
+            free(cat_name);
+            send_error_response(ctx, 404, "404 Not Found", epoch);
+            return;
+        }
+        char *cat_menu = section_category_menu(section, content_lang, cat_slug, epoch);
+        const char *shown = cat_name ? cat_name : cat_slug;
+        char *page_title = page > 1 ? render_template("%s - %s - Page %d", section->name, shown, page)
+                                    : render_template("%s - %s", section->name, shown);
+        free(cat_name);
+        char *body = buildBlogListWebSiteAtUrl(epoch, page_title ? page_title : section->name,
+                                               content, path, cat_menu);
+        free(page_title);
+        char *response = body ? build_epoch_response(body, "", epoch) : NULL;
+        free(body);
+        send_or_error(ctx, response, req->method, epoch);
+        return;
+    }
+
+    if (strcmp(rest, "/categories") == 0) {
+        // Every category with entries in the section, by name, and a way back
+        // (`return`): the bar's "See more..." and WML's compact "[Categories]"
+        // (see category_menu.c). The category being browsed (when coming from
+        // <path>/category/<slug>) stays highlighted.
+        char return_raw[512];
+        url_decode(return_raw, get_query_param(params, param_count, "return"));
+        char safe_return[512];
+        language_sanitize_return(return_raw[0] ? return_raw : path, safe_return, sizeof(safe_return));
+
+        char *tpl_path = generate_url_theme("category-menu/category-menu-page_epoch%d.html", epoch);
+        char *tpl = tpl_path ? read_file_to_string(tpl_path) : NULL;
+        free(tpl_path);
+        if (!tpl) {
+            send_error_response(ctx, 404, "404 Not Found", epoch);
+            return;
+        }
+        char current[sizeof(safe_return)] = "";
+        char prefix[64];
+        snprintf(prefix, sizeof(prefix), "%s/category/", path);
+        if (strncmp(safe_return, prefix, strlen(prefix)) == 0) {
+            snprintf(current, sizeof(current), "%s", safe_return + strlen(prefix));
+            current[strcspn(current, "?#&")] = '\0';
+        }
+        CmsCategoryItem *cats = NULL;
+        size_t cat_count = 0;
+        cms_get_categories(content_lang, &cats, &cat_count);
+        keep_section_categories(section->type, cats, &cat_count);
+        // The full list is for finding one: by name, not by visits.
+        qsort(cats, cat_count, sizeof(CmsCategoryItem), category_by_name);
+        char *cat_menu = category_menu_render(cats, cat_count, current[0] ? current : NULL, epoch, 0, section);
+        cms_categories_free(cats, cat_count);
+
+        char *content = render_template(tpl, cat_menu ? cat_menu : "", safe_return);
+        free(cat_menu);
+        free(tpl);
+        char *body = content ? buildPageWebSiteAtUrl(epoch, "Categories", content, path) : NULL;
+        char *response = body ? build_epoch_response(body, "", epoch) : NULL;
+        free(body);
+        send_or_error(ctx, response, req->method, epoch);
+        return;
+    }
+
+    const char *link_start = rest + 1;  // past the '/'
+    size_t link_len = strlen(link_start);
+    if (rest[0] != '/' || link_len == 0) {
+        send_error_response(ctx, 404, "404 Not Found", epoch);
+        return;
+    }
+
+    if (link_len > 8 && strcmp(link_start + link_len - 8, "/comment") == 0 &&
+        !memchr(link_start, '/', link_len - 8)) {
+        // WAP's comment form, a page of its own (comments.h); other epochs
+        // have it under the entry.
+        char link[256];
+        snprintf(link, sizeof(link), "%.*s", (int)(link_len - 8), link_start);
+        if (epoch != EPOCH_WML) {
+            char back[300];
+            snprintf(back, sizeof(back), "%s/%s#comments", path, link);
+            send_or_error(ctx, build_redirect_response(back, "", epoch), req->method, epoch);
+            return;
+        }
+        const char *step = get_query_param(params, param_count, "step");
+        const char *sent = get_query_param(params, param_count, "comment");
+        char *content = sent[0] ? comments_wap_sent_page(link, sent)
+                                : comments_wap_form_page(link, content_lang, strcmp(step, "2") == 0 ? 2 : 1, NULL);
+        if (!content) {
+            send_error_response(ctx, 404, "404 Not Found", epoch);
+            return;
+        }
+        char *body = buildPageWebSite(epoch, "{{SITE_NAME}} - Comment", content);
+        char *response = body ? build_epoch_response(body, "Cache-Control: no-store\r\n", epoch) : NULL;
+        free(body);
+        send_or_error(ctx, response, req->method, epoch);
+        return;
+    }
+
+    // ?comment=sent|pending after the comment form (comments.h).
+    char *comments = comments_section(epoch, link_start, content_lang, NULL,
+                                      get_query_param(params, param_count, "comment"));
+    serve_cms_entry(ctx, link_start, section->type, content_lang, req->method, epoch, NULL,
+                    viewer_can_preview_drafts(req), comments);
 }
 
 // Extracts the url-decoded value of `key` from an
@@ -2077,6 +2301,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
         char block_id[32];
         char theme_epoch_str[8];
         ThemeCssSheet css_sheet;
+        const EntrySection *section = NULL;
+        const char *section_rest = NULL;
 
         if (strncmp(decoded_url, EXTENSION_ROUTE_PREFIX, strlen(EXTENSION_ROUTE_PREFIX)) == 0 &&
             (strcmp(req.method, "GET") == 0 || strcmp(req.method, "HEAD") == 0 ||
@@ -3633,164 +3859,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     cms_media_gallery_free(&gallery);
                 }
 
-            } else if (strcmp(decoded_url, "/blog") == 0) {
-                int epoch = resolve_epoch(&req);
-                int page = blog_page_param(params, param_count);
-                int found = 0;
-                char *content = page ? blog_list(epoch, content_lang, "/blog", page, &found) : NULL;
-
-                if (!found) {
-                    free(content);
-                    send_error_response(ctx, 404, "404 Not Found", epoch);
-                } else {
-                    CmsCategoryItem *cats = NULL;
-                    size_t cat_count = 0;
-                    cms_get_categories(content_lang, &cats, &cat_count);
-                    category_ranking_sort(cats, cat_count);
-                    char *cat_menu = category_menu_render(cats, cat_count, NULL, epoch, CATEGORY_MENU_MAX);
-                    cms_categories_free(cats, cat_count);
-
-                    char *title = page > 1 ? render_template("{{SITE_NAME}} - Blog - Page %d", page)
-                                           : strdup("{{SITE_NAME}} - Blog");
-                    char *body     = buildBlogListWebSiteAtUrl(epoch, title ? title : "Blog", content, "/blog", cat_menu);
-                    free(title);
-                    char *response = body ? build_epoch_response(body, "", epoch) : NULL;
-                    free(body);
-                    send_or_error(ctx, response, req.method, epoch);
-                }
-
-            } else if (strncmp(decoded_url, "/blog/category/", 15) == 0 && decoded_url[15] != '\0') {
-                int epoch = resolve_epoch(&req);
-                const char *cat_slug = decoded_url + 15;
-
-                CmsCategoryItem *cats = NULL;
-                size_t cat_count = 0;
-                cms_get_categories(content_lang, &cats, &cat_count);
-
-                char *cat_id   = NULL;
-                char *cat_name = NULL;
-                for (size_t i = 0; i < cat_count; i++) {
-                    char *slug = slugify(cats[i].name);
-                    if (slug && strcmp(slug, cat_slug) == 0) {
-                        cat_id   = strdup(cats[i].id);
-                        cat_name = strdup(cats[i].name);
-                    }
-                    free(slug);
-                    if (cat_id) break;
-                }
-
-                int page = blog_page_param(params, param_count);
-                int found = 0;
-                char *content = NULL;
-                if (cat_id && page) {
-                    char *base_url = render_template("/blog/category/%s", cat_slug);
-                    content = base_url ? blog_list_category(epoch, content_lang, cat_id, base_url, page, &found)
-                                       : NULL;
-                    free(base_url);
-                }
-
-                if (!found) {
-                    free(content);
-                    free(cat_id);
-                    free(cat_name);
-                    cms_categories_free(cats, cat_count);
-                    send_error_response(ctx, 404, "404 Not Found", epoch);
-                } else {
-                    category_ranking_sort(cats, cat_count);
-                    char *cat_menu = category_menu_render(cats, cat_count, cat_slug, epoch, CATEGORY_MENU_MAX);
-                    cms_categories_free(cats, cat_count);
-                    free(cat_id);
-
-                    char *page_title = page > 1
-                        ? render_template("Blog - %s - Page %d", cat_name ? cat_name : cat_slug, page)
-                        : render_template("Blog - %s", cat_name ? cat_name : cat_slug);
-                    free(cat_name);
-
-                    char *body     = buildBlogListWebSiteAtUrl(epoch, page_title ? page_title : "Blog",
-                                                               content, "/blog", cat_menu);
-                    free(page_title);
-                    char *response = body ? build_epoch_response(body, "", epoch) : NULL;
-                    free(body);
-                    send_or_error(ctx, response, req.method, epoch);
-                }
-
-            } else if (strcmp(decoded_url, "/blog/categories") == 0) {
-                // The full category menu, for WML's compact "[Categories]"
-                // link (see category_menu.c), plus a way back. The category
-                // being browsed (when coming from /blog/category/<slug>)
-                // stays highlighted. Epochs without a category-menu-page
-                // template simply don't have this page.
-                int epoch = resolve_epoch(&req);
-                char return_raw[512];
-                url_decode(return_raw, get_query_param(params, param_count, "return"));
-                char safe_return[512];
-                language_sanitize_return(return_raw[0] ? return_raw : "/blog",
-                                         safe_return, sizeof(safe_return));
-
-                char *tpl_path = generate_url_theme("category-menu/category-menu-page_epoch%d.html", epoch);
-                char *tpl = tpl_path ? read_file_to_string(tpl_path) : NULL;
-                free(tpl_path);
-                if (!tpl) {
-                    send_error_response(ctx, 404, "404 Not Found", epoch);
-                } else {
-                    char current[sizeof(safe_return)] = "";
-                    if (strncmp(safe_return, "/blog/category/", 15) == 0) {
-                        snprintf(current, sizeof(current), "%s", safe_return + 15);
-                        current[strcspn(current, "?#&")] = '\0';
-                    }
-                    CmsCategoryItem *cats = NULL;
-                    size_t cat_count = 0;
-                    cms_get_categories(content_lang, &cats, &cat_count);
-                    // The full list is for finding one: by name, not by visits.
-                    qsort(cats, cat_count, sizeof(CmsCategoryItem), category_by_name);
-                    char *cat_menu = category_menu_render(cats, cat_count,
-                                                          current[0] ? current : NULL, epoch, 0);
-                    cms_categories_free(cats, cat_count);
-
-                    char *content = render_template(tpl, cat_menu ? cat_menu : "", safe_return);
-                    free(cat_menu);
-                    free(tpl);
-                    char *body = content ? buildPageWebSiteAtUrl(epoch, "Categories", content, "/blog") : NULL;
-                    char *response = body ? build_epoch_response(body, "", epoch) : NULL;
-                    free(body);
-                    send_or_error(ctx, response, req.method, epoch);
-                }
-
-            } else if (strncmp(decoded_url, "/blog/", 6) == 0 && strlen(decoded_url) > 6 + 8 &&
-                       strcmp(decoded_url + strlen(decoded_url) - 8, "/comment") == 0 &&
-                       !memchr(decoded_url + 6, '/', strlen(decoded_url) - 6 - 8)) {
-                // WAP's comment form, a page of its own (comments.h); other
-                // epochs have it under the entry.
-                int epoch = resolve_epoch(&req);
-                char link[256];
-                snprintf(link, sizeof(link), "%.*s", (int)(strlen(decoded_url) - 6 - 8), decoded_url + 6);
-                if (epoch != EPOCH_WML) {
-                    char back[300];
-                    snprintf(back, sizeof(back), "/blog/%s#comments", link);
-                    send_or_error(ctx, build_redirect_response(back, "", epoch), req.method, epoch);
-                } else {
-                    const char *step = get_query_param(params, param_count, "step");
-                    const char *sent = get_query_param(params, param_count, "comment");
-                    char *content = sent[0] ? comments_wap_sent_page(link, sent)
-                                         : comments_wap_form_page(link, content_lang,
-                                                                  strcmp(step, "2") == 0 ? 2 : 1, NULL);
-                    if (!content) {
-                        send_error_response(ctx, 404, "404 Not Found", epoch);
-                    } else {
-                        char *body = buildPageWebSite(epoch, "{{SITE_NAME}} - Comment", content);
-                        char *response = body ? build_epoch_response(body, "Cache-Control: no-store\r\n", epoch) : NULL;
-                        free(body);
-                        send_or_error(ctx, response, req.method, epoch);
-                    }
-                }
-
-            } else if (strncmp(decoded_url, "/blog/", 6) == 0 && decoded_url[6] != '\0') {
-                int epoch = resolve_epoch(&req);
-                // ?comment=sent|pending after the comment form (comments.h).
-                char *comments = comments_section(epoch, decoded_url + 6, content_lang, NULL,
-                                                  get_query_param(params, param_count, "comment"));
-                serve_cms_entry(ctx, decoded_url + 6, "blog", content_lang, req.method, epoch, NULL,
-                                viewer_can_preview_drafts(&req), comments);
+            } else if ((section = entry_section_for_url(decoded_url, &section_rest)) != NULL) {
+                serve_section(ctx, &req, section, section_rest, params, param_count, content_lang);
 
             } else if (match_theme_css_url(decoded_url, id, sizeof(id), &css_sheet)) {
                 if (!theme_key_is_valid(id)) {
@@ -4008,21 +4078,23 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
             free(set_cookie);
             send_or_error(ctx, response, req.method, epoch);
 
-        } else if (strcmp(req.method, "POST") == 0 && strncmp(decoded_url, "/blog/", 6) == 0 &&
-                   strlen(decoded_url) > 6 + 9 &&
+        } else if (strcmp(req.method, "POST") == 0 && comment_post_section(decoded_url) &&
+                   strlen(decoded_url) > 9 &&
                    strcmp(decoded_url + strlen(decoded_url) - 9, "/comments") == 0) {
-            // A visitor's comment on a blog entry (comments.h): back to the
-            // entry with a notice, or the entry again with the form and why.
+            // A visitor's comment on a blog or news entry (comments.h): back
+            // to the entry with a notice, or the entry again with the form and why.
             int epoch = resolve_epoch(&req);
+            const EntrySection *post_section = comment_post_section(decoded_url);
+            const char *after = decoded_url + strlen(post_section->path) + 1;
             char link[256];
-            size_t link_len = strlen(decoded_url) - 6 - 9;
-            if (link_len == 0 || link_len >= sizeof(link) || memchr(decoded_url + 6, '/', link_len)) {
+            size_t link_len = strlen(after) >= 9 ? strlen(after) - 9 : 0;
+            if (link_len == 0 || link_len >= sizeof(link) || memchr(after, '/', link_len)) {
                 send_error_response(ctx, 404, "404 Not Found", epoch);
             } else {
-                memcpy(link, decoded_url + 6, link_len);
+                memcpy(link, after, link_len);
                 link[link_len] = '\0';
                 char back[300];
-                snprintf(back, sizeof(back), "/blog/%s", link);
+                snprintf(back, sizeof(back), "%s/%s", post_section->path, link);
                 char *base = public_url[0] ? strdup(public_url) : absolute_location(ctx, &req, "");
                 CommentForm form;
                 CommentPostResult result = comments_post(link, content_lang, req.body, req.body_length,
@@ -4043,7 +4115,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     else send_error_response(ctx, 404, "404 Not Found", epoch);
                 } else if (result == COMMENT_POST_FORM) {
                     char *comments = comments_section(epoch, link, content_lang, &form, NULL);
-                    serve_cms_entry(ctx, link, "blog", content_lang, "GET", epoch, NULL, 0, comments);
+                    serve_cms_entry(ctx, link, post_section->type, content_lang, "GET", epoch, NULL, 0, comments);
                 } else if (!get_header_value(&req, "Host") || !get_header_value(&req, "Host")[0]) {
                     // No Host (NCSA Mosaic 2, HTTP/1.0 browsers): a redirect
                     // can't name this server - Mosaic makes a bare path the
@@ -4053,7 +4125,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     // which the spent challenge then refuses.
                     char *comments = comments_section(epoch, link, content_lang, NULL,
                                                       result == COMMENT_POST_PENDING ? "pending" : "sent");
-                    serve_cms_entry(ctx, link, "blog", content_lang, "GET", epoch, NULL, 0, comments);
+                    serve_cms_entry(ctx, link, post_section->type, content_lang, "GET", epoch, NULL, 0, comments);
                 } else {
                     // Epochs 0-2 carry the language (0-1) and theme (1-2)
                     // in the URL, not a cookie (build_epoch_response.c);
@@ -4405,8 +4477,9 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         parse_urlencoded_field(req.body, req.body_length, "link", link, sizeof(link));
                         if (strcmp(role, "author") == 0) {
                             strcpy(type, "blog");
-                        } else if (!parse_urlencoded_field(req.body, req.body_length, "type", type, sizeof(type))) {
-                            strcpy(type, "page");
+                        } else if (!parse_urlencoded_field(req.body, req.body_length, "type", type, sizeof(type)) ||
+                                   (strcmp(type, "page") != 0 && !entry_section_for_type(type))) {
+                            strcpy(type, "page");   // a page, or a section's type (blog, news)
                         }
 
                         char enabled_str[8];
@@ -4901,15 +4974,17 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     char hide_str[8];
                     bool hide = parse_urlencoded_field(req.body, req.body_length, "hide_home_blog",
                                                        hide_str, sizeof(hide_str)) != 0;
+                    bool hide_news = parse_urlencoded_field(req.body, req.body_length, "hide_home_news",
+                                                            hide_str, sizeof(hide_str)) != 0;
 
-                    if (cms_update_hide_home_blog(hide) == 0) {
+                    if (cms_update_hide_home_sections(hide, hide_news) == 0) {
                         char *response = build_redirect_response("/dashboard/settings", "", epoch);
                         send_or_error(ctx, response, req.method, epoch);
                     } else {
                         bool under_construction = false;
                         char *page = NULL;
                         cms_get_under_construction(&under_construction, &page);
-                        SiteHomeSettings home = { hide, under_construction, page ? page : "",
+                        SiteHomeSettings home = { hide, hide_news, under_construction, page ? page : "",
                                                   cms_get_under_construction_authors() };
                         char *name = cms_get_site_name();
                         send_settings_general_page(ctx, &req, epoch, content_lang, name, &home,
@@ -4956,7 +5031,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         char *response = build_redirect_response("/dashboard/settings", "", epoch);
                         send_or_error(ctx, response, req.method, epoch);
                     } else {
-                        SiteHomeSettings home = { cms_get_hide_home_blog(), enabled, page, authors };
+                        SiteHomeSettings home = { cms_get_hide_home_section("blog"),
+                                                  cms_get_hide_home_section("news"), enabled, page, authors };
                         char *name = cms_get_site_name();
                         send_settings_general_page(ctx, &req, epoch, content_lang, name, &home,
                                                    error_message, NULL);

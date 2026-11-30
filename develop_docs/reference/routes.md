@@ -57,6 +57,7 @@ All public pages render in the visitor's epoch (−1…3) unless noted.
 | `/` *(no `Host`, no `?site=`, `site_directory` set)* | `site` | `site_page()` | Site chooser for `Host`-less browsers behind a multi-site front (see `site_key` in [configuration.md](configuration.md)) |
 | `/blog` | `page` | `blog_list()` + `category_menu_render()` + `buildBlogListWebSiteAtUrl()` | Blog listing, 10 entries a page (`BLOG_LIST_LIMIT`), newest first, with a pager; `404` for a `page` past the last or not a whole number from 1 up. The category bar shows the 15 most visited categories and *See more...* ([rendering.md](rendering.md#category-menu-blog-blogcategoryslug)) |
 | `/blog/category/<slug>` | - | `blog_list_category()`; `<slug>` matched against `slugify(category name)` | Filtered listing, `404` if no category matches |
+| `/news`, `/news/category/<slug>`, `/news/categories`, `/news/<link>` | as `/blog`'s | `serve_section()` | The news section: the same routes as the blog's, for `type:"news"` entries ([rendering.md](rendering.md#sections-the-blog-and-the-news)). An entry asked under the other section's path answers `301` to its own |
 | `/blog/categories` | `return` | `category-menu/category-menu-page_epoch<N>.html` | Every category, by name, + back link to `return` - the bar's *See more...* and WML's `[Categories]` target. Every epoch |
 | `/blog/<link>` | `__page`, `code_lines` | `serve_cms_entry(…, "blog")` → `entry_page()` | Entry, `404` if missing / not `blog` / draft without session |
 | `/page/<link>` | `__page`, `code_lines` | `serve_cms_entry(…, "page")` | Same, for `type: "page"` |
@@ -160,7 +161,7 @@ All **E3, A**. Detailed behavior in [themes.md](themes.md) and [fonts.md](fonts.
 |---|---|---|---|
 | `GET`/`POST` | `/dashboard/settings` | `site_settings_general_page()` / `cms_update_site_name()` | Field `site_name`; GET query `error` (`favicon-type`, `favicon-16`, `favicon-size`, `favicon-write`) shows a favicon upload error |
 | `POST` | `/dashboard/settings/under-construction` | `cms_update_under_construction()` | Checkbox `under_construction` (absent means `false`) + `under_construction_page` (a `page` entry's `link`, drafts included; required when turning it on); `302` to `/dashboard/settings` |
-| `POST` | `/dashboard/settings/home` | `cms_update_hide_home_blog()` | Checkbox `hide_home_blog` (absent means `false`); `302` to `/dashboard/settings` |
+| `POST` | `/dashboard/settings/home` | `cms_update_hide_home_sections()` | Checkboxes `hide_home_blog`, `hide_home_news` (absent means `false`); `302` to `/dashboard/settings` |
 | `POST` | `/dashboard/settings/favicon` | `favicon_ico_problem()` + write to `html/favicon<N>.ico` | Multipart `epoch` (`2`/`3`), `file` (`.ico`, ≤ 256 KiB; epoch 2 needs a 16x16 image); `302` to `/dashboard/settings`, with `?error=` on a rejected file |
 | `POST` | `/dashboard/settings/favicon/delete` | `unlink()` | Field `epoch`: back to the theme's own favicon; `302` to `/dashboard/settings` |
 | `GET` | `/dashboard/settings/themes` | `site_settings_themes_page()` | List of the directories under `html/themes/`: name, *Active* or *Set active*, *Customize* |

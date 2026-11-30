@@ -1,4 +1,5 @@
 #include "search_page.h"
+#include "../../utils/entry_section.h"
 #include "../../db/cms_search.h"
 #include "../../db/mongodb_manager.h"
 #include "../../utils/detect_epoch.h"
@@ -118,14 +119,16 @@ static char *result_item(int epoch, const char *item_tpl, const char *mark_tpl, 
     if (r->link[0] == '/')
         snprintf(url, sizeof(url), "%s", r->link);
     else
-        snprintf(url, sizeof(url), "/%s/%s", strcmp(r->type, "blog") == 0 ? "blog" : "page", r->link);
+        entry_url(url, sizeof(url), r->type, r->link);
+    // "Blog - 2026-11-30", "News - ...", or "Page".
+    const EntrySection *section = entry_section_for_type(r->type);
     char meta[64];
-    if (strcmp(r->type, "blog") != 0)
+    if (!section)
         snprintf(meta, sizeof(meta), "Page");
     else if (r->date[0])
-        snprintf(meta, sizeof(meta), "Blog - %s", r->date);
+        snprintf(meta, sizeof(meta), "%s - %s", section->name, r->date);
     else
-        snprintf(meta, sizeof(meta), "Blog");
+        snprintf(meta, sizeof(meta), "%s", section->name);
 
     char *url_enc = escape_alloc(url, epoch);
     char *title   = escape_alloc(r->title, epoch);

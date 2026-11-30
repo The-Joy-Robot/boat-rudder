@@ -102,7 +102,9 @@ int cms_set_active_theme(const char *key) {
     return upsert_set(set_doc);
 }
 
-bool cms_get_hide_home_blog(void) {
+bool cms_get_hide_home_section(const char *type) {
+    char field[32];
+    snprintf(field, sizeof(field), "hide_home_%s", type);
     mongoc_collection_t *collection = mongodb_manager_get_collection(SITE_SETTINGS_COLLECTION);
     if (!collection) return false;
 
@@ -113,7 +115,7 @@ bool cms_get_hide_home_blog(void) {
     const bson_t *doc;
     if (mongoc_cursor_next(cursor, &doc)) {
         bson_iter_t iter;
-        if (bson_iter_init_find(&iter, doc, "hide_home_blog") && BSON_ITER_HOLDS_BOOL(&iter))
+        if (bson_iter_init_find(&iter, doc, field) && BSON_ITER_HOLDS_BOOL(&iter))
             result = bson_iter_bool(&iter);
     }
 
@@ -123,9 +125,10 @@ bool cms_get_hide_home_blog(void) {
     return result;
 }
 
-int cms_update_hide_home_blog(bool hide) {
+int cms_update_hide_home_sections(bool hide_blog, bool hide_news) {
     bson_t *set_doc = bson_new();
-    bson_append_bool(set_doc, "hide_home_blog", -1, hide);
+    bson_append_bool(set_doc, "hide_home_blog", -1, hide_blog);
+    bson_append_bool(set_doc, "hide_home_news", -1, hide_news);
     return upsert_set(set_doc);
 }
 

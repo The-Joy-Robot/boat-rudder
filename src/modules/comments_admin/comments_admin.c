@@ -156,7 +156,7 @@ char *comments_admin_page(int epoch, const char *status, const char *owner_id, i
     for (int i = 0; rows && i < count; i++) {
         const CmsCommentAdmin *c = &list[i];
         char url[300];
-        snprintf(url, sizeof(url), "/blog/%s", c->entry_link);
+        snprintf(url, sizeof(url), "%s/%s", cms_comments_entry_path(c->entry_link), c->entry_link);
         char *url_enc = html_encode_alloc(url);
         char *title = html_encode_alloc(c->entry_title[0] ? c->entry_title : c->entry_link);
         char *name = comment_who_html(EPOCH_MODERN, c->name, c->username, c->verified);
@@ -231,7 +231,7 @@ char *comments_admin_reply_page(int epoch, const char *comment_id, const char *l
     char *tpl = load_template("dashboard/comments/reply_epoch%d.html", epoch);
     char *action_tpl = load_template("dashboard/comments/action_epoch%d.html", epoch);
     char url[300];
-    snprintf(url, sizeof(url), "/blog/%s", c->entry_link);
+    snprintf(url, sizeof(url), "%s/%s", cms_comments_entry_path(c->entry_link), c->entry_link);
     char *url_enc = html_encode_alloc(url);
     char *title = html_encode_alloc(c->entry_title[0] ? c->entry_title : c->entry_link);
     char *name = comment_who_html(EPOCH_MODERN, c->name, c->username, c->verified);

@@ -29,6 +29,11 @@ char *build_epoch_response_status(const char *body, const char *extra_headers,
 // The caller must free() the returned buffer.
 char *build_redirect_response(const char *location, const char *extra_headers, int epoch);
 
+// Same, as a 301 Moved Permanently: for an address that has moved for good
+// (an entry served from another section's path, see http_router.c's
+// serve_cms_entry()), so links and search engines follow it.
+char *build_permanent_redirect_response(const char *location, int epoch);
+
 // Builds a complete HTTP/1.1 response with `status_line` (e.g. "200 OK",
 // "400 Bad Request"), Content-Type: application/json; charset=UTF-8, and
 // `json_body` as the body. Used by the /dashboard/api/* AJAX routes (epoch3

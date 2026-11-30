@@ -59,8 +59,8 @@ The WAP gateway's loopback fetches are counted too (one per phone request), with
 | Browser | `ua_parse_browser()` | `Chrome/124`, `Firefox/115`, `MSIE/6`, `Netscape/4`, `Mosaic/2`, `Cello`, `Lynx/2`, `w3m/0`, `UP_Browser/4`, `WinWAP/3`, `Unknown` |
 | OS | `ua_parse_os()` | `Windows/10`, `Windows/8_1`, `Windows/95`, `Windows/3x`, `Mac/10`, `Linux/x86_64`, `Android/14`, `iOS/17`, `BeOS/5`, `OS2`, `Unknown` |
 | Country | `geoip_lookup(client_ip)` | `Chile` (GeoLite2 English name), `CL` (ISO code when no English name), `Unknown` |
-| Route | `classify_url()` | `home` (`/`), `login`, `blog` (`/blog`, `/blog/<slug>`, `/blog/category/<slug>`), `page` (`/page/<slug>`), `gallery`, `other` |
-| Entry | `classify_url()` | `blog`/`page`/`category` + slug, for `/blog/<slug>`, `/page/<slug>`, `/blog/category/<slug>` only |
+| Route | `classify_url()` | `home` (`/`), `login`, one per section - `blog` (`/blog`, `/blog/<slug>`, `/blog/category/<slug>`), `news` (the same under `/news`) - `page` (`/page/<slug>`), `gallery`, `other` |
+| Entry | `classify_url()` | `blog`/`news`/`page`/`category` + slug, for `/blog/<slug>`, `/news/<slug>`, `/page/<slug>`, `<section>/category/<slug>` only |
 
 `ua_parser.c` is a priority-ordered chain of substring checks - no regex, no bundled UA
 database. Order matters (Edge and Opera also contain `Chrome/`, so they're tested first). Versions

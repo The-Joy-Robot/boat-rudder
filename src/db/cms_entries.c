@@ -1,4 +1,5 @@
 #include "cms_entries.h"
+#include "../utils/entry_section.h"
 #include "bson_lang.h"
 #include "cms_search.h"
 #include "cms_users_admin.h"
@@ -84,7 +85,13 @@ static void resolve_category_names(const bson_t *doc, const char *lang,
     *out_links = NULL;
     *out_count = 0;
 
+    // A category tag links to the listing of the entry's own section
+    // (/news/category/<slug> on a news entry); a page's, to the blog's.
     bson_iter_t iter;
+    const EntrySection *section = bson_iter_init_find(&iter, doc, "type") && BSON_ITER_HOLDS_UTF8(&iter)
+        ? entry_section_for_type(bson_iter_utf8(&iter, NULL)) : NULL;
+    const char *section_path = section ? section->path : ENTRY_SECTIONS[0].path;
+
     if (!bson_iter_init_find(&iter, doc, "categories") || !BSON_ITER_HOLDS_ARRAY(&iter)) return;
 
     uint32_t len;
@@ -153,9 +160,9 @@ static void resolve_category_names(const bson_t *doc, const char *lang,
         char *slug = slugify(names[found]);
         char *link = NULL;
         if (slug) {
-            size_t len = strlen("/blog/category/") + strlen(slug) + 1;
+            size_t len = strlen(section_path) + strlen("/category/") + strlen(slug) + 1;
             link = malloc(len);
-            if (link) snprintf(link, len, "/blog/category/%s", slug);
+            if (link) snprintf(link, len, "%s/category/%s", section_path, slug);
             free(slug);
         }
         links[found] = link ? link : strdup("#");
@@ -338,6 +345,21 @@ void cms_entry_free(CmsEntry *entry) {
 // Populates *item from doc: link, type, header.* (resolved to lang) and
 // categories[] (resolved to lang). Shared by cms_get_blog_entries() and
 // cms_get_admin_entries().
+// {type: {$in: ["blog", "news"]}} - an entry of any section, for the
+// queries that cross them (related articles, the article index).
+static void append_any_section(bson_t *query) {
+    bson_t type, in;
+    bson_append_document_begin(query, "type", -1, &type);
+    bson_append_array_begin(&type, "$in", -1, &in);
+    for (size_t i = 0; i < ENTRY_SECTION_COUNT; i++) {
+        char key[24];
+        snprintf(key, sizeof(key), "%zu", i);
+        bson_append_utf8(&in, key, -1, ENTRY_SECTIONS[i].type, -1);
+    }
+    bson_append_array_end(&type, &in);
+    bson_append_document_end(query, &type);
+}
+
 static void populate_entry_list_item(const bson_t *doc, const char *lang, CmsBlogListItem *item) {
     bson_iter_t iter;
 
@@ -359,7 +381,7 @@ static void populate_entry_list_item(const bson_t *doc, const char *lang, CmsBlo
     resolve_category_names(doc, lang, &item->category_names, &item->category_links, &item->category_count);
 }
 
-void cms_get_blog_entries(const char *lang, size_t skip, size_t limit,
+void cms_get_blog_entries(const char *lang, const char *type, size_t skip, size_t limit,
                           CmsBlogListItem **out, size_t *out_count) {
     *out = NULL;
     *out_count = 0;
@@ -367,7 +389,7 @@ void cms_get_blog_entries(const char *lang, size_t skip, size_t limit,
     mongoc_collection_t *collection = mongodb_manager_get_collection(ENTRIES_COLLECTION);
     if (!collection) return;
 
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("type", BCON_UTF8(type), "enabled", BCON_BOOL(true));
     bson_t *opts = BCON_NEW(
         "sort", "{", "header.date", BCON_INT32(-1), "}",
         "skip", BCON_INT64((int64_t)skip),
@@ -457,7 +479,7 @@ void cms_get_admin_entries(const char *lang, const char *type_filter, const char
     *out_count = count;
 }
 
-void cms_get_blog_entries_by_category(const char *lang, size_t skip, size_t limit,
+void cms_get_blog_entries_by_category(const char *lang, const char *type, size_t skip, size_t limit,
                                        const char *category_id_hex,
                                        CmsBlogListItem **out, size_t *out_count) {
     *out = NULL;
@@ -472,7 +494,7 @@ void cms_get_blog_entries_by_category(const char *lang, size_t skip, size_t limi
     bson_oid_init_from_string(&cat_oid, category_id_hex);
 
     bson_t *query = BCON_NEW(
-        "type",       BCON_UTF8("blog"),
+        "type",       BCON_UTF8(type),
         "enabled",    BCON_BOOL(true),
         "categories", "{", "$in", "[", BCON_OID(&cat_oid), "]", "}"
     );
@@ -566,7 +588,8 @@ void cms_get_latest_related_entry(const char *lang, const char *exclude_id_hex,
     *out = NULL;
     *out_count = 0;
 
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("enabled", BCON_BOOL(true));
+    append_any_section(query);
     append_id_exclusion(query, exclude_id_hex);
 
     bson_t categories, in;
@@ -597,7 +620,8 @@ void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_
     *out_count = 0;
     if (id_count == 0) return;
 
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("enabled", BCON_BOOL(true));
+    append_any_section(query);
     bson_t id_filter, in;
     uint32_t added = 0;
     bson_append_document_begin(query, "_id", -1, &id_filter);
@@ -646,7 +670,8 @@ void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_
 
 void cms_find_blog_entries_by_title(const char *query_text, const char *lang, const char *exclude_id_hex,
                                     size_t limit, CmsBlogListItem **out, size_t *out_count) {
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("enabled", BCON_BOOL(true));
+    append_any_section(query);
     append_id_exclusion(query, exclude_id_hex);
 
     char *re = (query_text && query_text[0]) ? cms_search_regex_literal(query_text) : NULL;
@@ -671,11 +696,11 @@ void cms_find_blog_entries_by_title(const char *query_text, const char *lang, co
     fetch_entry_items(query, lang, limit, "cms_find_blog_entries_by_title", out, out_count);
 }
 
-size_t cms_count_blog_entries(const char *category_id_hex) {
+size_t cms_count_blog_entries(const char *type, const char *category_id_hex) {
     mongoc_collection_t *collection = mongodb_manager_get_collection(ENTRIES_COLLECTION);
     if (!collection) return 0;
 
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("type", BCON_UTF8(type), "enabled", BCON_BOOL(true));
     if (category_id_hex && bson_oid_is_valid(category_id_hex, strlen(category_id_hex))) {
         bson_oid_t cat_oid;
         bson_oid_init_from_string(&cat_oid, category_id_hex);
@@ -688,6 +713,37 @@ size_t cms_count_blog_entries(const char *category_id_hex) {
     bson_destroy(query);
     mongoc_collection_destroy(collection);
     return n < 0 ? 0 : (size_t)n;
+}
+
+void cms_section_category_ids(const char *type, char ***out, size_t *out_count) {
+    *out = NULL;
+    *out_count = 0;
+    bson_t *pipeline = BCON_NEW(
+        "0", "{", "$match", "{", "type", BCON_UTF8(type), "enabled", BCON_BOOL(true), "}", "}",
+        "1", "{", "$unwind", BCON_UTF8("$categories"), "}",
+        "2", "{", "$group", "{", "_id", BCON_UTF8("$categories"), "}", "}");
+    mongoc_cursor_t *cursor = mongodb_manager_aggregate(ENTRIES_COLLECTION, pipeline);
+    bson_destroy(pipeline);
+    if (!cursor) return;
+
+    size_t cap = 0;
+    const bson_t *doc;
+    bson_iter_t iter;
+    while (mongoc_cursor_next(cursor, &doc)) {
+        if (!bson_iter_init_find(&iter, doc, "_id") || !BSON_ITER_HOLDS_OID(&iter)) continue;
+        if (*out_count == cap) {
+            size_t grown_cap = cap ? cap * 2 : 32;
+            char **grown = realloc(*out, grown_cap * sizeof(char *));
+            if (!grown) break;
+            *out = grown;
+            cap = grown_cap;
+        }
+        char id[25];
+        bson_oid_to_string(bson_iter_oid(&iter), id);
+        (*out)[*out_count] = strdup(id);
+        if ((*out)[*out_count]) (*out_count)++;
+    }
+    mongoc_cursor_destroy(cursor);
 }
 
 void cms_blog_list_free(CmsBlogListItem *items, size_t count) {

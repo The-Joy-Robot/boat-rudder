@@ -167,11 +167,11 @@ Each visual component has one HTML template per epoch, named `<component>_epoch<
   (epoch -1/0: 6 `%s` - link, title, summary, author, categories, date; epoch 1/2/3: 7 `%s` -
   thumbnail image, link, title, summary, author, categories, date - the one difference being the
   thumbnail, which epoch 0/WML cannot show regardless of layout); `home-blog/empty_epoch<N>.html`,
-  a static "No blog entries found" message rendered instead of `items` when there are no blog
+  a static "No entries found" message rendered instead of `items` when there are no blog
   entries. Category tags reuse `elements/category/category_epoch<N>.html` items, concatenated
   without the `entry-categories` wrapper. See "Home blog list" below.
 - `home-blog/` - `home-blog_epoch<N>.html` (2 `%s`: heading, items) and `home-blog/empty_epoch<N>.html`
-  (static "No blog entries found"), the `/blog` page wrapper and empty state. Items reuse
+  (static "No entries found"), the `/blog` page wrapper and empty state. Items reuse
   `home-blog/home-blog-item_epoch<N>.html` (same placeholders/category rendering as the home
   blog list). See "Blog list" below.
 - `page/` - `page_epoch<N>.html`, the generic page shell for non-home routes (`/login`,
@@ -885,7 +885,7 @@ home_blog(epoch, lang)                          ── src/modules/blog_list/blo
   │     resolves header.* and categories[] to `lang`, reusing the same
   │     resolve_header_fields()/resolve_category_names() helpers as cms_get_entry_by_link()
   │
-  ├─ if count == 0: home-blog/empty_epoch<N>.html ("No blog entries found")
+  ├─ if count == 0: home-blog/empty_epoch<N>.html ("No entries found")
   │
   └─ for each item: home-blog-item_epoch<N>.html
         link        -> "/blog/<item.link>"
@@ -899,6 +899,41 @@ home_blog(epoch, lang)                          ── src/modules/blog_list/blo
 `cms_get_blog_entries()` allocates a fixed-size array of that length and never grows it. On a
 DB error or if MongoDB is not ready, it returns `*out_count == 0` and the empty-state template
 is shown - the home blog list is decorative and must never fail the home page.
+
+### Sections: the blog and the news
+
+`src/utils/entry_section.c` lists the kinds of entry published as dated articles, each its own
+**section** of the site:
+
+| `entries.type` | Path | Name (listing heading, dashboard) | Home heading |
+|---|---|---|---|
+| `blog` | `/blog` | Blog | Latest Blog Posts |
+| `news` | `/news` | News | Latest News |
+
+Every section works the same way, from one code path that takes the section
+(`serve_section()` in `http_router.c`, `blog_list()`, `category_menu_render()`,
+`category_ranking_sort()`):
+
+- `<path>` paged listing, `<path>/category/<slug>`, `<path>/categories`, `<path>/<link>`, the
+  comment routes `<path>/<link>/comments` and WAP's `<path>/<link>/comment` - everything below,
+  written for `/blog`, holds for `/news`.
+- **Categories are shared**: one `entry_categories` collection. A section's bar and full list show
+  only the categories some published entry of that section carries
+  (`cms_section_category_ids()`), ranked by that section's visits (one ranking per section).
+  An entry's category tags link to its own section's listing.
+- **An entry under the wrong path**: `/blog/<link>` of a news entry (or the other way round)
+  answers **301** to the right one (`build_permanent_redirect_response()`) - what keeps links to
+  a blog post that became news working. A page under a section's path is a `404`.
+- Comments, search (labelled *Blog* / *News* with the date), the analytics (route group and
+  `entry_type` `news`), related articles and the article index cover every section.
+- The home shows one list per section, in that order, each hidden by its own
+  `site_settings.hide_home_<type>`; a section after the first with nothing published shows no
+  list.
+- An Autor still creates and edits only `blog` entries; an Administrador picks the type in the
+  editor's *Settings → Type* (`page`, `blog`, `news` - any other value is stored as `page`).
+
+`scripts/migrations/2026-11-30-news-type.js` turns the blog entries of one category into news
+(their visit history with them), for a site that kept its news as blog posts.
 
 ### Blog list (`/blog`, `/blog/category/<slug>`)
 
@@ -925,7 +960,7 @@ http_router.c  (route == "/blog" or "/blog/category/<slug>")
   │     │       .sort({ "header.date": -1 }).skip((page - 1) * 10).limit(BLOG_LIST_LIMIT)
   │     │     (the category variant adds { categories: {$in: [ObjectId(cat_id)]} })
   │     │
-  │     ├─ if count == 0: home-blog/empty_epoch<N>.html ("No blog entries found")
+  │     ├─ if count == 0: home-blog/empty_epoch<N>.html ("No entries found")
   │     │
   │     ├─ for each item: home-blog/home-blog-item_epoch<N>.html (reused, same as
   │     │     home blog list - link -> "/blog/<item.link>", categories, etc.)

@@ -2,6 +2,7 @@
 #include "bson_lang.h"
 #include "mongodb_manager.h"
 #include "cms_users_admin.h"
+#include "../utils/entry_section.h"
 #include "../utils/log.h"
 #include <bson/bson.h>
 #include <mongoc/mongoc.h>
@@ -368,15 +369,23 @@ static char *entry_title(const bson_t *doc, const char *lang) {
     return strdup("");
 }
 
+// The entry `link` names, published, if it is a section's (blog, news) -
+// the only entries that take comments. NULL otherwise.
+static const EntrySection *commentable_section(const bson_t *doc) {
+    bson_iter_t it;
+    return bson_iter_init_find(&it, doc, "type") && BSON_ITER_HOLDS_UTF8(&it)
+        ? entry_section_for_type(bson_iter_utf8(&it, NULL)) : NULL;
+}
+
 int cms_comments_blog_entry(const char *link, const char *lang, char id_hex[25], bool *closed, char **title) {
     if (title) *title = NULL;
     mongoc_collection_t *col = mongodb_manager_get_collection(ENTRIES_COLLECTION);
     if (!col) return 0;
-    bson_t *filter = BCON_NEW("link", BCON_UTF8(link), "type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *filter = BCON_NEW("link", BCON_UTF8(link), "enabled", BCON_BOOL(true));
     mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(col, filter, NULL, NULL);
     const bson_t *doc;
     int found = 0;
-    if (mongoc_cursor_next(cursor, &doc)) {
+    if (mongoc_cursor_next(cursor, &doc) && commentable_section(doc)) {
         bson_iter_t it;
         oid_hex(doc, "_id", id_hex);
         *closed = bson_iter_init_find(&it, doc, "comments_closed") && BSON_ITER_HOLDS_BOOL(&it) && bson_iter_bool(&it);
@@ -387,6 +396,25 @@ int cms_comments_blog_entry(const char *link, const char *lang, char id_hex[25],
     bson_destroy(filter);
     mongoc_collection_destroy(col);
     return found;
+}
+
+const char *cms_comments_entry_path(const char *link) {
+    const char *path = ENTRY_SECTIONS[0].path;
+    mongoc_collection_t *col = link ? mongodb_manager_get_collection(ENTRIES_COLLECTION) : NULL;
+    if (!col) return path;
+    bson_t *filter = BCON_NEW("link", BCON_UTF8(link));
+    bson_t *opts = BCON_NEW("projection", "{", "type", BCON_INT32(1), "}", "limit", BCON_INT64(1));
+    mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(col, filter, opts, NULL);
+    const bson_t *doc;
+    if (mongoc_cursor_next(cursor, &doc)) {
+        const EntrySection *section = commentable_section(doc);
+        if (section) path = section->path;
+    }
+    mongoc_cursor_destroy(cursor);
+    bson_destroy(filter);
+    bson_destroy(opts);
+    mongoc_collection_destroy(col);
+    return path;
 }
 
 // The ids of owner_id's blog entries, appended to `array` as {$in: [...]}.

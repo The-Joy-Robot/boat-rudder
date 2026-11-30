@@ -1,4 +1,5 @@
 #include "entries_admin.h"
+#include "../../utils/entry_section.h"
 #include "../../utils/category_tags.h"
 #include "../../db/cms_entries.h"
 #include "../../utils/generate_url_theme.h"
@@ -16,8 +17,8 @@ static char *load_template(const char *subpath_fmt, int epoch) {
 
 static const char *type_label(const char *type) {
     if (strcmp(type, "page") == 0) return "Page";
-    if (strcmp(type, "blog") == 0) return "Blog";
-    return type;
+    const EntrySection *section = entry_section_for_type(type);
+    return section ? section->name : type;
 }
 
 // `delete_tpl` is NULL when the viewer may not delete entries (an Autor):
@@ -28,8 +29,9 @@ static char *render_row(const CmsBlogListItem *item, const char *row_tpl,
                                              item->category_count, epoch);
     if (!categories) return NULL;
 
-    const char *link_prefix = strcmp(item->type, "blog") == 0 ? "blog" : "page";
-    char *link_url = render_template("/%s/%s", link_prefix, item->link);
+    char url[512];
+    entry_url(url, sizeof(url), item->type, item->link);
+    char *link_url = strdup(url);
 
     char *thumb = image_url_variant(item->header_image_url, "_small");
     char *delete_html = delete_tpl ? render_template(delete_tpl, item->id) : strdup("");

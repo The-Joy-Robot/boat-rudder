@@ -2373,7 +2373,9 @@
     var linkInput = document.querySelector('#metaSidebar [name="link"]');
     var typeInput = document.querySelector('#metaSidebar [name="type"]');
     if (linkInput && linkInput.value) {
-      var section = (typeInput && typeInput.value === 'page') ? '/page/' : '/blog/';
+      // A section's type ("blog", "news") is also its path; a page is under /page.
+      var type = typeInput ? typeInput.value : 'page';
+      var section = type === 'page' ? '/page/' : '/' + type + '/';
       window.open(section + encodeURIComponent(linkInput.value), '_blank');
     } else {
       window.open('/dashboard', '_blank');

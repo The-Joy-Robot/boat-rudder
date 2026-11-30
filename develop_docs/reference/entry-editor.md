@@ -27,7 +27,7 @@ typedef struct {
 typedef struct {
     char   *id;
     char   *link;
-    char   *type;            // "page" | "blog"
+    char   *type;            // "page" | "blog" | "news"
     bool    enabled;
     char  **category_ids;    // entries.categories[] as hex strings
     size_t  category_count;
@@ -432,8 +432,8 @@ writing - see [configuration.md](configuration.md)) or in another tab. The edito
 ### Other
 - `togglePublish()` - toggles the hidden `enabled` checkbox + publish-switch UI. Unpublished =
   draft: still reachable at its public URL for any signed-in user, marked `[Draft]`.
-- `openBlogPreview()` - the top bar's *View post* button: opens `/blog/<link>` or
-  `/page/<link>` in a new tab - works for drafts too, since the tab carries the session cookie.
+- `openBlogPreview()` - the top bar's *View post* button: opens `/blog/<link>`, `/news/<link>` or
+  `/page/<link>` (by the *Type* chosen) in a new tab - works for drafts too, since the tab carries the session cookie.
 - `toggleAutoSave()` - enables/disables the 3-second autosave timer.
 - `toggleTranslatePanel()` / `runTranslation()` - the *Translate* button, see [Translation](#translation).
 - `insertNewComponent(type)` / `removeComponent(btn)` - POST to `.../blocks` / `.../blocks/<id>/delete`; patch `#entryBlocks` directly. `createBlockAfter(anchor, type, before)` is the shared

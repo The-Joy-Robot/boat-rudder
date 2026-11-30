@@ -31,14 +31,15 @@ char *cms_get_active_theme_key(void);
 // on a DB error, or if mongodb is not ready.
 int cms_set_active_theme(const char *key);
 
-// site_settings.hide_home_blog: true hides the "Latest Blog Posts" list on
-// the home page (every epoch). false if unset/unreachable - the list shows
-// by default.
-bool cms_get_hide_home_blog(void);
+// site_settings.hide_home_<type> (hide_home_blog, hide_home_news): true hides
+// that section's list - "Latest Blog Posts", "Latest News" - on the home page
+// (every epoch). false if unset/unreachable - the list shows by default.
+bool cms_get_hide_home_section(const char *type);
 
-// db.site_settings.updateOne({}, {$set: {hide_home_blog}}, {upsert: true}).
-// Returns 0 on success, -1 on a DB error or if mongodb is not ready.
-int cms_update_hide_home_blog(bool hide);
+// db.site_settings.updateOne({}, {$set: {hide_home_blog, hide_home_news}},
+// {upsert: true}). Returns 0 on success, -1 on a DB error or if mongodb is
+// not ready.
+int cms_update_hide_home_sections(bool hide_blog, bool hide_news);
 
 // "Under construction" mode: while site_settings.under_construction is true,
 // every visitor but an Administrador (and an Autor, with

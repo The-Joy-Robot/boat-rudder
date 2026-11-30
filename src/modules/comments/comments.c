@@ -254,7 +254,7 @@ static char *form_html(int epoch, const char *link, const CommentForm *form, con
         free(enc);
     }
     char action[600];
-    snprintf(action, sizeof(action), "/blog/%s/comments", link);
+    snprintf(action, sizeof(action), "%s/%s/comments", cms_comments_entry_path(link), link);
     char *action_enc = html_encode_alloc(action);
     char *name = html_encode_alloc(form ? form->name : "");
     char *email = html_encode_alloc(form ? form->email : "");
@@ -391,7 +391,8 @@ static char *retro_section(int epoch, const char *link, const char *lang, const 
     if (closed) note = strdup("Comments are closed on this entry.");
     else if (writable) {
         char *enc = html_encode_alloc(link);
-        note = enc ? render_template("<a href=\"/blog/%s/comment\">Write a comment</a>", enc) : NULL;
+        note = enc ? render_template("<a href=\"%s/%s/comment\">Write a comment</a>",
+                                     cms_comments_entry_path(link), enc) : NULL;
         free(enc);
     } else note = strdup("");
     char count_str[16];
@@ -408,7 +409,7 @@ char *comments_wap_sent_page(const char *link, const char *notice) {
     const char *message = notice_message(notice);
     char *tpl = message ? load_template("comments/comment-sent_epoch%d.html", EPOCH_WML) : NULL;
     char back[600];
-    snprintf(back, sizeof(back), "/blog/%s", link);
+    snprintf(back, sizeof(back), "%s/%s", cms_comments_entry_path(link), link);
     char *back_enc = html_encode_alloc(back);
     char *html = tpl && back_enc ? render_template(tpl, message, back_enc) : NULL;
     free(tpl);
@@ -422,7 +423,7 @@ char *comments_wap_form_page(const char *link, const char *lang, int step, const
     if (!comments_available() || !cms_comments_blog_entry(link, lang, entry_id, &closed, NULL) || closed)
         return NULL;
     char here[600];
-    snprintf(here, sizeof(here), "/blog/%s/comment", link);
+    snprintf(here, sizeof(here), "%s/%s/comment", cms_comments_entry_path(link), link);
     char *here_enc = html_encode_alloc(here);
     if (!here_enc) return NULL;
 
@@ -463,7 +464,7 @@ char *comments_wap_form_page(const char *link, const char *lang, int step, const
     sodium_memzero(key, sizeof(key));
 
     char action[600], image[CAPTCHA_TOKEN_MAX + 64], var[9];
-    snprintf(action, sizeof(action), "/blog/%s/comments", link);
+    snprintf(action, sizeof(action), "%s/%s/comments", cms_comments_entry_path(link), link);
     snprintf(image, sizeof(image), "/comments/captcha?t=%s&format=wbmp", cap.token);
     // The answer's variable is the token's own: a phone keeps WML variables
     // between decks, and an old answer must not fill in a new challenge.
@@ -564,7 +565,7 @@ static int queue_confirmation(const CommentForm *form, const char *title, const 
         "%s/comments/verify?token=%s\n\n"
         "The link works for 24 hours. If you didn't write this comment, ignore this\n"
         "email - it will be deleted.\n",
-        form->name, title && title[0] ? title : "a blog entry", site ? site : "the site", base_url, token);
+        form->name, title && title[0] ? title : "an entry", site ? site : "the site", base_url, token);
     int rc = text ? mailer_enqueue(form->email, subject, text) : -1;
     free(text);
     free(site);
@@ -597,9 +598,9 @@ static void notify_author(const char *comment_id, const char *lang, const char *
         "%s\n\n"
         "It is waiting for moderation - approve or reject it here:\n"
         "%s/dashboard/comments\n\n"
-        "The entry: %s/blog/%s\n",
+        "The entry: %s%s/%s\n",
         n.author_name, who, title, site ? site : "the site", n.text,
-        base_url, base_url, n.entry_link);
+        base_url, base_url, cms_comments_entry_path(n.entry_link), n.entry_link);
     if (!text || mailer_enqueue(n.author_email, subject, text) != 0)
         LOG_ERROR("Comment %s: the author's notice was not queued", comment_id);
     free(text);
@@ -613,7 +614,7 @@ static void notify_commenter(const char *comment_id, const char *lang, const cha
     ReplyNotice n;
     if (cms_comments_reply_notice(comment_id, lang, &n) != 1) return;
     char *site = cms_get_site_name();
-    const char *title = n.entry_title[0] ? n.entry_title : "a blog entry";
+    const char *title = n.entry_title[0] ? n.entry_title : "an entry";
     size_t cut = strlen(title);   // as in notify_author()
     if (cut > 150) {
         cut = 150;
@@ -627,9 +628,9 @@ static void notify_commenter(const char *comment_id, const char *lang, const cha
         "%s\n\n"
         "Your comment was:\n\n"
         "%s\n\n"
-        "Read it on the site: %s/blog/%s#comments\n",
+        "Read it on the site: %s%s/%s#comments\n",
         n.commenter_name, n.replier_name, title, site ? site : "the site", n.reply_text,
-        n.comment_text, base_url, n.entry_link);
+        n.comment_text, base_url, cms_comments_entry_path(n.entry_link), n.entry_link);
     if (!text || mailer_enqueue(n.commenter_email, subject, text) != 0)
         LOG_ERROR("Comment %s: the commenter's reply notice was not queued", comment_id);
     free(text);
@@ -819,7 +820,8 @@ char *comments_verify_post(int epoch, const char *token, const char *lang, const
     char *link_enc = html_encode_alloc(link);
     snprintf(message, sizeof(message),
              "Thanks - your email is confirmed. Your comment will appear once a moderator approves it. "
-             "<a href=\"/blog/%s#comments\">Back to the entry</a>", link_enc ? link_enc : "");
+             "<a href=\"%s/%s#comments\">Back to the entry</a>", cms_comments_entry_path(link),
+             link_enc ? link_enc : "");
     free(link_enc);
     return verify_fragment(epoch, "Comment confirmed", message, NULL);
 }

@@ -65,6 +65,7 @@ set(SOURCES
     src/utils/category_tags.c
     src/utils/code_highlight.c
     src/utils/terminal_session.c
+    src/utils/entry_section.c
     src/html_builder/page_layout.c
     src/utils/log.c
     src/utils/http_utils.c
@@ -246,3 +247,6 @@ add_test(NAME terminal_session COMMAND terminal_session_test)
 
 add_executable(related_ids_test tests/related_ids_test.c src/utils/related_ids.c)
 add_test(NAME related_ids COMMAND related_ids_test)
+
+add_executable(entry_section_test tests/entry_section_test.c src/utils/entry_section.c)
+add_test(NAME entry_section COMMAND entry_section_test)

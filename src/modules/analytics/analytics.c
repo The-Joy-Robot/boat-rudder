@@ -11,7 +11,7 @@
 //   { _id, date, year, month, week, total,
 //     by_epoch: {epochwml,epoch0,epoch1,epoch2,epoch3},
 //     by_browser: {<key>: n, ...}, by_os: {<key>: n, ...},
-//     by_country: {<key>: n, ...}, by_route: {home,blog,page,gallery,login,other} }
+//     by_country: {<key>: n, ...}, by_route: {home,blog,news,page,gallery,login,other} }
 // entry_visits_daily shape (only written when the URL resolves to a
 // specific slug):
 //   { _id, date, year, month, week, entry_type, slug, total,
@@ -21,6 +21,7 @@
 // route shapes and mongodb_manager.c.
 #include "analytics.h"
 #include "geoip.h"
+#include "../../utils/entry_section.h"
 #include "../../utils/log.h"
 #include "../../utils/ua_parser.h"
 #include "../../db/mongodb_manager.h"
@@ -106,29 +107,33 @@ static int should_skip_url(const char *url) {
 // Splits `url` into a route group (one of by_route's fixed keys) plus,
 // where the route names one specific piece of content, an entry_type/slug
 // pair for entry_visits_daily - mirrors boat-rudder's actual route table
-// in http_router.c (see "/blog", "/blog/category/<slug>", "/blog/<slug>",
-// "/page/<slug>", "/gallery/<id>"), not the sibling project's own routes.
+// in http_router.c (each section's "/blog", "/blog/category/<slug>",
+// "/blog/<slug>" - and "/news"... - "/page/<slug>", "/gallery/<id>"), not the
+// sibling project's own routes.
 static void classify_url(const char *url, char *group, size_t group_size,
                           char *slug, size_t slug_size,
                           char *entry_type, size_t entry_type_size) {
     group[0] = '\0';
     slug[0] = '\0';
     entry_type[0] = '\0';
+    const EntrySection *section;
+    const char *rest = NULL;
 
     if (url[0] == '\0' || strcmp(url, "/") == 0) {
         snprintf(group, group_size, "home");
     } else if (strcmp(url, "/login") == 0) {
         snprintf(group, group_size, "login");
-    } else if (strncmp(url, "/blog/category/", 15) == 0 && url[15] != '\0') {
-        snprintf(group, group_size, "blog");
-        snprintf(entry_type, entry_type_size, "category");
-        snprintf(slug, slug_size, "%s", url + 15);
-    } else if (strncmp(url, "/blog/", 6) == 0 && url[6] != '\0') {
-        snprintf(group, group_size, "blog");
-        snprintf(entry_type, entry_type_size, "blog");
-        snprintf(slug, slug_size, "%s", url + 6);
-    } else if (strcmp(url, "/blog") == 0) {
-        snprintf(group, group_size, "blog");
+    } else if ((section = entry_section_for_url(url, &rest)) != NULL) {
+        // A section (blog, news) is its own route group; its entries are
+        // entry_type "blog"/"news", its category listings "category".
+        snprintf(group, group_size, "%s", section->type);
+        if (strncmp(rest, "/category/", 10) == 0 && rest[10] != '\0') {
+            snprintf(entry_type, entry_type_size, "category");
+            snprintf(slug, slug_size, "%s", rest + 10);
+        } else if (rest[0] == '/' && rest[1] != '\0') {
+            snprintf(entry_type, entry_type_size, "%s", section->type);
+            snprintf(slug, slug_size, "%s", rest + 1);
+        }
     } else if (strncmp(url, "/page/", 6) == 0 && url[6] != '\0') {
         snprintf(group, group_size, "page");
         snprintf(entry_type, entry_type_size, "page");

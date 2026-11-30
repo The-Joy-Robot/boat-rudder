@@ -1,5 +1,6 @@
 #include "related_posts.h"
 #include "../blog_list/blog_list.h"
+#include "../../utils/entry_section.h"
 #include "../../db/cms_entries.h"
 #include "../../utils/detect_epoch.h"
 #include "../../utils/generate_url_theme.h"
@@ -31,7 +32,9 @@ static const char *pair_label(int is_next) {
 
 static char *render_item(const CmsBlogListItem *item, const char *item_tpl, const char *image_tpl,
                          const char *label_tpl, const char *label, const char *width, int epoch) {
-    char *link = render_template("/blog/%s", item->link);
+    char url[512];
+    entry_url(url, sizeof(url), item->type, item->link);
+    char *link = strdup(url);
     char *label_html = label ? render_template(label_tpl, label) : strdup("");
     char *result = NULL;
 

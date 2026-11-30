@@ -63,8 +63,8 @@ Design rationale: [plans/cms-entry-model-plan.md](../plans/cms-entry-model-plan.
 ```jsonc
 {
   "_id": ObjectId,
-  "link": "my-post",                 // URL slug: /blog/<link> or /page/<link>
-  "type": "blog" | "page",
+  "link": "my-post",                 // URL slug: /blog/<link>, /news/<link> or /page/<link>
+  "type": "blog" | "news" | "page",
   "enabled": true,                   // false = draft (see below)
   "created_by": ObjectId,            // -> users._id; ownership for the "author" role
   "categories": [ObjectId, ...],     // -> entry_categories._id
@@ -225,13 +225,14 @@ Full behavior: [themes.md](themes.md) and [fonts.md](fonts.md).
 A singleton (always updated with filter `{}` and `upsert: true`).
 
 ```jsonc
-{ "_id": ObjectId, "site_name": "My Site", "active_theme": "dark", "hide_home_blog": false,
+{ "_id": ObjectId, "site_name": "My Site", "active_theme": "dark", "hide_home_blog": false, "hide_home_news": false,
   "under_construction": false, "under_construction_page": "coming-soon",
   "under_construction_authors": false }
 ```
 
 `site_name` defaults to `"Boat Rudder"` and replaces the `{{SITE_NAME}}` token in titles and
 templates. `active_theme` is only honored if `html/themes/<key>/` exists. `hide_home_blog`
+(and `hide_home_news`, the same for the news' list)
 (absent means `false`) hides the home page's "Latest Blog Posts" list. `under_construction`
 (absent means `false`) puts the site in maintenance mode (the code's historical name is "under
 construction"): every visitor but an Administrador gets
@@ -401,7 +402,7 @@ One document per UTC day, upserted with a single `$inc` per visit.
   "by_browser": { "Chrome/124": 80, ... },
   "by_os":      { "Windows/10": 60, ... },
   "by_country": { "Chile": 40, "Unknown": 3, ... },
-  "by_route":   { "home": 50, "blog": 40, "page": 20, "gallery": 5, "login": 1, "other": 7 }
+  "by_route":   { "home": 50, "blog": 40, "news": 12, "page": 20, "gallery": 5, "login": 1, "other": 7 }
 }
 ```
 
@@ -413,7 +414,7 @@ One document per entry (or category) per day, only for URLs that name one.
 {
   "_id": "blog__my-post__2026-10-06",
   "date": "2026-10-06", "year": 2026, "month": 10, "week": 41,
-  "entry_type": "blog" | "page" | "category", "slug": "my-post",
+  "entry_type": "blog" | "news" | "page" | "category", "slug": "my-post",
   "total": 7,
   "by_epoch": { "epoch3": 6, "epoch2": 1 }
 }

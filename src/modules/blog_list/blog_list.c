@@ -1,4 +1,5 @@
 #include "blog_list.h"
+#include "../../utils/entry_section.h"
 #include "../../utils/category_tags.h"
 #include "../../db/cms_entries.h"
 #include "../../db/cms_themes.h"
@@ -49,7 +50,9 @@ static char *render_item(const CmsBlogListItem *item, const char *item_tpl, int 
 
     char *result;
     if (epoch >= EPOCH_EARLY) {
-        char *link_url = render_template("/blog/%s", item->link);
+        char url[512];
+        entry_url(url, sizeof(url), item->type, item->link);
+        char *link_url = strdup(url);
         char *thumb = blog_list_thumb_url(item->header_image_url, epoch);
 
         if (epoch == EPOCH_MODERN) {
@@ -115,7 +118,9 @@ static char *render_item(const CmsBlogListItem *item, const char *item_tpl, int 
         // byline - a title with nothing to click and no author was just a
         // template that had never been given the arguments to draw them,
         // not a deliberate restriction for either epoch.
-        char *link_url = render_template("/blog/%s", item->link);
+        char url[512];
+        entry_url(url, sizeof(url), item->type, item->link);
+        char *link_url = strdup(url);
         result = link_url
             ? render_template(item_tpl, link_url, item->header_title,
                                item->header_summary,
@@ -255,7 +260,7 @@ static char *render_pager(int epoch, const char *base_url, int page, int pages) 
 // the query; `category_id_hex` filters it when non-NULL. With a `base_url`,
 // the list is page `page` of all the entries, with a pager; without one
 // (the home), just the newest `limit`.
-static char *render_list(int epoch, const char *lang, const char *heading,
+static char *render_list(int epoch, const char *lang, const EntrySection *section, const char *heading,
                           int limit, const char *category_id_hex,
                           const char *base_url, int page, int *found) {
     char *item_path    = generate_url_theme("home-blog/home-blog-item_epoch%d.html", epoch);
@@ -280,7 +285,7 @@ static char *render_list(int epoch, const char *lang, const char *heading,
 
     int pages = 1;
     if (base_url) {
-        size_t total = cms_count_blog_entries(category_id_hex);
+        size_t total = cms_count_blog_entries(section->type, category_id_hex);
         pages = total ? (int)((total + (size_t)limit - 1) / (size_t)limit) : 1;
         if (page > pages) {
             if (found) *found = 0;
@@ -289,9 +294,9 @@ static char *render_list(int epoch, const char *lang, const char *heading,
     }
     size_t skip = (size_t)(page - 1) * (size_t)limit;
     if (category_id_hex)
-        cms_get_blog_entries_by_category(lang, skip, limit, category_id_hex, &entries, &entry_count);
+        cms_get_blog_entries_by_category(lang, section->type, skip, limit, category_id_hex, &entries, &entry_count);
     else
-        cms_get_blog_entries(lang, skip, limit, &entries, &entry_count);
+        cms_get_blog_entries(lang, section->type, skip, limit, &entries, &entry_count);
 
     // No stylesheet on epoch 1, so both the heading and the "no entries"
     // message's text color have to be a real attribute - were hardcoded
@@ -345,15 +350,17 @@ cleanup:
     return result;
 }
 
-char *home_blog(int epoch, const char *lang) {
-    return render_list(epoch, lang, "Latest Blog Posts", HOME_BLOG_LIMIT, NULL, NULL, 1, NULL);
+char *home_blog(int epoch, const char *lang, const EntrySection *section) {
+    return render_list(epoch, lang, section, section->latest, HOME_BLOG_LIMIT, NULL, NULL, 1, NULL);
 }
 
-char *blog_list(int epoch, const char *lang, const char *base_url, int page, int *found) {
-    return render_list(epoch, lang, "Blog", BLOG_LIST_LIMIT, NULL, base_url, page, found);
+char *blog_list(int epoch, const char *lang, const EntrySection *section,
+                const char *base_url, int page, int *found) {
+    return render_list(epoch, lang, section, section->name, BLOG_LIST_LIMIT, NULL, base_url, page, found);
 }
 
-char *blog_list_category(int epoch, const char *lang, const char *category_id_hex,
-                         const char *base_url, int page, int *found) {
-    return render_list(epoch, lang, "Blog", BLOG_LIST_LIMIT, category_id_hex, base_url, page, found);
+char *blog_list_category(int epoch, const char *lang, const EntrySection *section,
+                         const char *category_id_hex, const char *base_url, int page, int *found) {
+    return render_list(epoch, lang, section, section->name, BLOG_LIST_LIMIT, category_id_hex,
+                       base_url, page, found);
 }

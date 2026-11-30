@@ -4,10 +4,11 @@
 #include "cms_categories.h"
 #include <stddef.h>
 
-// Which categories the /blog category bar shows first: each category's
-// visits are the sum of its published blog posts' visits over the last
-// CATEGORY_RANKING_DAYS days (entry_visits_daily, see analytics.c) - a post
-// in two categories counts for both. A background thread works it out at
+// Which categories a section's category bar (/blog, /news) shows first: in
+// each section (entry_section.h), a category's visits are the sum of that
+// section's published entries' visits over the last CATEGORY_RANKING_DAYS
+// days (entry_visits_daily, see analytics.c) - an entry in two categories
+// counts for both. A background thread works it out at
 // startup and every CATEGORY_RANKING_INTERVAL_SECS after; requests only
 // read the result, kept in memory.
 
@@ -23,8 +24,9 @@ void category_ranking_stop(void);
 // thread runs.
 void category_ranking_refresh(void);
 
-// Reorders cats[0..count) most visited first; categories with equal visits
-// (none, before the first refresh) keep their order.
-void category_ranking_sort(CmsCategoryItem *cats, size_t count);
+// Reorders cats[0..count) most visited first in the section of entries.type
+// `type`; categories with equal visits (none, before the first refresh)
+// keep their order.
+void category_ranking_sort(const char *type, CmsCategoryItem *cats, size_t count);
 
 #endif // CMS_CATEGORY_RANKING_H

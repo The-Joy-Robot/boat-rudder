@@ -7,25 +7,31 @@
 #include "../../utils/request_lang.h"
 #include "../../utils/request_theme.h"
 #include "../../utils/template_utils.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 char *category_menu_render(const CmsCategoryItem *categories, size_t count,
-                            const char *current_slug, int epoch, size_t max_items) {
+                            const char *current_slug, int epoch, size_t max_items,
+                            const EntrySection *section) {
+    char full_list[64];
+    snprintf(full_list, sizeof(full_list), "%s/categories", section->path);
     if (count == 0) return strdup("");
 
     // WML: same reasoning as menu.c's compact "[Menu]" - the full row of
     // category links filled most of /blog's first ~860-byte screen, so
     // pages carry a single "[Categories]" link instead, to /blog/categories,
     // which renders this menu in full (below) and a way back.
-    if (epoch == EPOCH_WML && strcmp(request_path(), "/blog/categories") != 0) {
+    if (epoch == EPOCH_WML && strcmp(request_path(), full_list) != 0) {
         char *path = generate_url_theme("category-menu/category-menu-compact_epoch%d.html", epoch);
         char *tpl  = path ? read_file_to_string(path) : NULL;
         free(path);
         if (tpl) {
             char ret[1024];
             url_encode(ret, request_path(), sizeof(ret));
-            char *compact = render_template(tpl, ret);
+            char *href = render_template("%s?return=%s", full_list, ret);
+            char *compact = href ? render_template(tpl, href) : NULL;
+            free(href);
             free(tpl);
             return compact;
         }
@@ -73,11 +79,13 @@ char *category_menu_render(const CmsCategoryItem *categories, size_t count,
         int is_selected = (current_slug && slug && strcmp(slug, current_slug) == 0);
         if (capped && i >= max_items && !is_selected) { free(slug); continue; }
         const char *tpl = is_selected ? selected_tpl : item_tpl;
+        char *href = render_template("%s/category/%s", section->path, slug ? slug : "");
         char *item = needs_color
-            ? render_template(tpl, slug ? slug : "",
+            ? render_template(tpl, href ? href : "",
                                is_selected ? colors.navbar_menu_active : colors.navbar_menu_normal,
                                categories[i].name)
-            : render_template(tpl, slug ? slug : "", categories[i].name);
+            : render_template(tpl, href ? href : "", categories[i].name);
+        free(href);
         free(slug);
         if (separator_tpl && shown > 0) items = str_append(items, separator_tpl);
         if (items && item) items = str_append(items, item);
@@ -91,9 +99,11 @@ char *category_menu_render(const CmsCategoryItem *categories, size_t count,
         free(path);
         char ret[1024];
         url_encode(ret, request_path(), sizeof(ret));
-        char *more = !more_tpl ? NULL
-                   : needs_color ? render_template(more_tpl, ret, colors.navbar_menu_normal)
-                   : render_template(more_tpl, ret);
+        char *href = render_template("%s?return=%s", full_list, ret);
+        char *more = !more_tpl || !href ? NULL
+                   : needs_color ? render_template(more_tpl, href, colors.navbar_menu_normal)
+                   : render_template(more_tpl, href);
+        free(href);
         if (more) {
             if (separator_tpl) items = str_append(items, separator_tpl);
             if (items) items = str_append(items, more);

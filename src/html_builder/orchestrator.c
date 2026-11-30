@@ -1,5 +1,6 @@
 #include "orchestrator.h"
 #include "page_layout.h"
+#include "../db/cms_entries.h"
 #include "../db/cms_site_settings.h"
 #include "../db/cms_themes.h"
 #include "../utils/detect_epoch.h"
@@ -52,8 +53,19 @@ char *buildHomeWebSite(int epoch, const char *lang) {
     char *title = render_template("%s - Home", site_name ? site_name : "Boat Rudder");
     free(site_name);
 
-    // Hidden from /dashboard/settings: an empty region, and no entries query.
-    char *html_home_blog = cms_get_hide_home_blog() ? strdup("") : home_blog(epoch, lang);
+    // One list per section - "Latest Blog Posts", then "Latest News" - each
+    // hidden from /dashboard/settings (no entries query then either). The
+    // blog shows its "No entries found" on a new site; a later section
+    // with nothing published simply isn't there.
+    char *html_home_blog = strdup("");
+    for (size_t i = 0; html_home_blog && i < ENTRY_SECTION_COUNT; i++) {
+        const EntrySection *section = &ENTRY_SECTIONS[i];
+        if (cms_get_hide_home_section(section->type)) continue;
+        if (i > 0 && cms_count_blog_entries(section->type, NULL) == 0) continue;
+        char *list = home_blog(epoch, lang, section);
+        html_home_blog = list ? str_append(html_home_blog, list) : html_home_blog;
+        free(list);
+    }
 
     char *result = build_home_layout(epoch, title, menu("/", epoch),  // home is always "/"
                                      home_content(epoch, lang), html_home_blog);

@@ -4,6 +4,32 @@ All notable changes to Boat Rudder, newest first. Each `## vX.Y.Z` section is on
 `scripts/release.sh` publishes it as that release's notes on GitHub, and the dashboard's
 Updates page shows them. Changes not released yet go under `## Unreleased
 
+## Unreleased
+
+### News
+
+**Added**
+- A news section, next to the blog: entries of type **News** live at `/news` - a paged listing,
+  `/news/<link>`, `/news/category/<slug>` and `/news/categories` - and work like blog posts:
+  categories (shared with the blog; each section's bar shows only the categories it uses, ranked
+  by its own visits), comments, search, analytics, related articles and the article index.
+- The home page shows "Latest News" under "Latest Blog Posts" once there is news, and
+  *Settings → Home page* can hide either list.
+- *News* in the entry editor's *Type* (Administradores; Autores still write blog posts).
+- A blog post that becomes news keeps its old address: `/blog/<link>` answers a permanent
+  redirect (301) to `/news/<link>`.
+- `scripts/migrations/2026-11-30-news-type.js` turns the blog posts of one category into news,
+  their visit history included:
+  `mongosh "mongodb://localhost:27017/<db>" --eval 'var category = "News"' scripts/migrations/2026-11-30-news-type.js`
+  (add `var dropCategory = true` to take that category off them).
+
+**Changed**
+- A section's category bar and full category list leave out the categories none of its
+  published entries carries.
+- An empty listing says "No entries found" (was "No blog entries found").
+- The entry *Type* sent by the editor is checked: anything but page, blog or news is stored as a
+  page.
+
 ## v0.0.8
 
 ### List block
