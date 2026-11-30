@@ -935,6 +935,68 @@ Every section works the same way, from one code path that takes the section
 `scripts/migrations/2026-11-30-news-type.js` turns the blog entries of one category into news
 (their visit history with them), for a site that kept its news as blog posts.
 
+### Home layouts: classic and digest
+
+`site_settings.home_layout` picks how `/` is laid out (*Settings → Home page → Layout*). It is
+absent - **classic** - on every site that never sets it, which keeps that site's home page
+byte for byte as it was.
+
+| Layout | Page template | Regions |
+|---|---|---|
+| `classic` (default) | `page/page-home_epoch<N>.html` | menu, banner, home content, one list per section |
+| `digest` | `page/page-home-digest_epoch<N>.html` | menu, banner, **featured news**, home content, **columns** |
+
+The **digest** layout is for a site that publishes its news as a periodic summary (one entry
+per fortnight covering several topics). `buildHomeWebSite()` (`orchestrator.c`) uses it when
+`cms_get_home_layout_digest()` is true and the news is not hidden
+(`site_settings.hide_home_news`), and makes one query for it:
+
+```
+cms_get_blog_entries(lang, "news", 0, 1 + HOME_DIGEST_NEWS_SIDE_LIMIT)  ── 5 entries
+  │
+  ├─ none published ──► the classic layout (never an empty digest)
+  │
+  ├─ [0]    home_news_featured()   home-news/home-news-featured_epoch<N>.html
+  │           masthead: {{SITE_NAME}} · header.edition (or "News") · date
+  │           title, the whole summary (text_excerpt() caps it at 600 bytes; 120 on WML),
+  │           categories, "Continue reading", the cover (home-news-featured-image_epoch<N>.html)
+  │
+  ├─ home_content_page()           the "/" page entry, under the featured news ("" when the
+  │                                site has none - not home_content()'s placeholder list)
+  │
+  └─ columns
+       ├─ main: home_blog_limited(HOME_DIGEST_BLOG_LIMIT)   4 blog cards + "More posts"
+       │        ("" with hide_home_blog)                    (home-blog/home-blog-more_epoch<N>.html)
+       ├─ side: home_news_previous(items [1..4])            "Previous news" + "All news"
+       │        (WML: 3)                                    (home-news-side*, home-news-side-image)
+       └─ home_news_columns()                               home-news/home-news-columns_epoch<N>.html
+            with only one news entry there is no column: the blog list alone takes the slot
+```
+
+The featured entry is never repeated in the column, and the classic "Latest News" list is not
+rendered. Per epoch:
+
+- **3** - `.boat-rudder-home-columns` is a CSS grid (blog | 310px news column, sticky); the news
+  column comes **first in the markup** and `grid-column` puts it on the right, so below 900px it
+  sits between the featured news and the blog. The wrapper also carries `.boat-rudder-home-blog`,
+  so the blog list's background (and the theme customizer's image for it) paints behind both
+  columns. With the blog hidden, `--side-only` gives the column the full width.
+- **2** - the same two columns as a table no wider than 750px (blog 510 + 15 + news 225), no CSS,
+  centred in a full-width table that paints the blog list's background behind both
+  (`blog_list_background_attr()`: the theme customizer's image, else the `background` the theme's
+  `home-blog_epoch2.html` carries). Beside the news the blog list takes
+  `home-news/home-news-blog_epoch2.html` - no background, no fixed width - instead of the theme's
+  600px `home-blog_epoch2.html` (`home_blog_limited(..., in_columns)`). The featured news is a
+  750px table with the cover on the right, `bgcolor` the home content color.
+- **1, 0, WML** - one column in markup order: featured, previous news (a list of links), blog.
+  WML's deck is paginated as usual ([WML pagination](#wml-pagination)).
+
+The new templates live in `html/templates/` only (no theme overrides them yet), and every one
+takes its arguments by position - the shared ones first, then epoch 1-2's colors - so a text
+epoch's template never leaves a gap: see [templates-catalog.md](templates-catalog.md).
+`header.edition` (a news entry's masthead line, [data-model.md](data-model.md)) is set in the
+entry editor.
+
 ### Blog list (`/blog`, `/blog/category/<slug>`)
 
 A dedicated page listing every `entries` document with `type == "blog"`

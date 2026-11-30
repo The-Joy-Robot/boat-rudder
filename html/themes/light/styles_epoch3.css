@@ -1119,6 +1119,279 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 }
 .boat-rudder-comments-verify { max-width: 640px; margin: 40px auto; }
 
+/* HOME - DIGEST LAYOUT (site_settings.home_layout "digest", home_news.c):
+   the newest news entry featured as a newspaper issue, then the blog beside
+   a column of the news before it. Reads the same tokens as the home content
+   and the blog cards. */
+.boat-rudder-home-digest {
+  background-color: var(--br-color-home-content-background, #cbebff);
+  color: var(--br-color-home-content-text, #000000);
+  position: relative;
+}
+
+.boat-rudder-home-digest__container {
+  width: 92%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px 8px;
+  box-sizing: border-box;
+}
+
+.boat-rudder-home-digest__issue {
+  border-top: 4px double currentColor;
+  border-bottom: 1px solid currentColor;
+  padding: 12px 0 20px;
+}
+
+.boat-rudder-home-digest__masthead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 8px;
+  margin-bottom: 18px;
+}
+
+.boat-rudder-home-digest__kicker strong {
+  color: var(--br-color-blog-list-item-border, #0009ac);
+}
+
+.boat-rudder-home-digest__date {
+  color: var(--br-color-blog-list-item-date, #00636a);
+}
+
+.boat-rudder-home-digest__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+/* No cover picture: the text takes the whole row. */
+.boat-rudder-home-digest__text:last-child {
+  grid-column: 1 / -1;
+}
+
+.boat-rudder-home-digest__title {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 36px;
+  line-height: 1.15;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.boat-rudder-home-digest__summary {
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 0 0 16px;
+  column-count: 2;
+  column-gap: 24px;
+  column-rule: 1px solid var(--br-color-body-border, #b3b3b3);
+}
+
+.boat-rudder-home-digest__summary::first-letter {
+  float: left;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 52px;
+  line-height: 0.9;
+  font-weight: bold;
+  margin: 4px 8px 0 0;
+}
+
+.boat-rudder-home-digest__topics {
+  margin: 0 0 18px;
+  font-size: 14px;
+}
+
+.boat-rudder-home-digest__cta {
+  display: inline-block;
+  padding: 9px 20px;
+  font-weight: bold;
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+  background-color: var(--br-color-blog-list-item-border, #0009ac);
+}
+
+.boat-rudder-home-digest__cta:link,
+.boat-rudder-home-digest__cta:visited,
+.boat-rudder-home-digest__cta:hover {
+  color: #ffffff;
+}
+
+.boat-rudder-home-digest__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+}
+
+/* The blog beside the previous news. The wrapper carries
+   .boat-rudder-home-blog too, so the blog list's background (and the theme
+   customizer's image for it) paints behind both columns; the blog list
+   inside keeps only its cards. */
+.boat-rudder-home-columns__container {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 28px;
+  align-items: start;
+  width: 92%;
+  max-width: 1200px;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+/* Before the blog in the markup - so it follows the featured news on a
+   phone and in every older epoch - and on the right here. */
+.boat-rudder-home-columns__side {
+  grid-column: 2;
+  grid-row: 1;
+  position: sticky;
+  top: 95px;
+}
+
+.boat-rudder-home-columns__main {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.boat-rudder-home-columns--side-only .boat-rudder-home-columns__container {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 980px;
+}
+
+.boat-rudder-home-columns--side-only .boat-rudder-home-columns__side {
+  grid-column: 1;
+  position: static;
+}
+
+.boat-rudder-home-columns .boat-rudder-home-blog {
+  background: none;
+}
+
+.boat-rudder-home-columns .boat-rudder-home-blog__container {
+  width: auto;
+  max-width: none;
+  padding: 0;
+}
+
+.boat-rudder-home-blog__more {
+  text-align: center;
+  margin: 10px 0 20px;
+}
+
+.boat-rudder-home-blog__more a {
+  display: inline-block;
+  padding: 8px 18px;
+  font-weight: bold;
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+  background-color: var(--br-color-blog-list-item-background, #ffffff);
+}
+
+.boat-rudder-home-news-side {
+  margin-top: 20px;
+  padding: 14px 16px;
+  background-color: var(--br-color-blog-list-item-background, #ffffff);
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+  border-top-width: 4px;
+}
+
+.boat-rudder-home-news-side__title {
+  font-size: 22px;
+  margin: 0 0 4px;
+  padding: 0 0 8px;
+}
+
+.boat-rudder-home-news-side__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boat-rudder-home-news-side-item {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--br-color-body-border, #b3b3b3);
+}
+
+.boat-rudder-home-news-side-item__image {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  background-size: cover;
+  background-position: center;
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+}
+
+.boat-rudder-home-news-side-item__body {
+  min-width: 0;
+}
+
+.boat-rudder-home-news-side-item__title {
+  display: block;
+  font-weight: bold;
+  line-height: 1.3;
+  margin-bottom: 4px;
+}
+
+.boat-rudder-home-news-side-item__meta {
+  font-size: 13px;
+}
+
+.boat-rudder-home-news-side-item__date {
+  color: var(--br-color-blog-list-item-date, #00636a);
+  white-space: nowrap;
+}
+
+.boat-rudder-home-news-side__all {
+  display: block;
+  text-align: right;
+  font-weight: bold;
+  padding-top: 10px;
+}
+
+@media (max-width: 900px) {
+  .boat-rudder-home-digest__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .boat-rudder-home-digest__media {
+    order: -1;
+  }
+  .boat-rudder-home-digest__summary {
+    column-count: 1;
+  }
+  .boat-rudder-home-columns__container {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .boat-rudder-home-columns__side,
+  .boat-rudder-home-columns__main {
+    grid-column: 1;
+    grid-row: auto;
+    position: static;
+  }
+}
+
+@media (max-width: 599px) {
+  .boat-rudder-home-digest__container,
+  .boat-rudder-home-columns__container {
+    width: 100%;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .boat-rudder-home-digest__title {
+    font-size: 28px;
+  }
+  .boat-rudder-home-digest__masthead {
+    letter-spacing: 1px;
+  }
+}
+
 /*XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX */
 /* RESPONSIVE */
 @media (max-width: 1200px) {

@@ -98,12 +98,14 @@ set(SOURCES
     src/modules/menu/menu.c
     src/modules/mainbanner/mainbanner.c
     src/modules/home_content/home_content.c
+    src/modules/home_news/home_news.c
     src/modules/blog_list/blog_list.c
     src/modules/category_menu/category_menu.c
     src/modules/entry_page/entry_page.c
     src/modules/related_posts/related_posts.c
     src/modules/entry_index/entry_index.c
     src/utils/related_ids.c
+    src/utils/text_excerpt.c
     src/modules/language_page/language_page.c
     src/modules/site_page/site_page.c
     src/modules/theme_page/theme_page.c
@@ -250,3 +252,6 @@ add_test(NAME related_ids COMMAND related_ids_test)
 
 add_executable(entry_section_test tests/entry_section_test.c src/utils/entry_section.c)
 add_test(NAME entry_section COMMAND entry_section_test)
+
+add_executable(text_excerpt_test tests/text_excerpt_test.c src/utils/text_excerpt.c)
+add_test(NAME text_excerpt COMMAND text_excerpt_test)

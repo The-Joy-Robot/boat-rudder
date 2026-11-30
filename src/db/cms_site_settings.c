@@ -125,10 +125,32 @@ bool cms_get_hide_home_section(const char *type) {
     return result;
 }
 
-int cms_update_hide_home_sections(bool hide_blog, bool hide_news) {
+bool cms_get_home_layout_digest(void) {
+    mongoc_collection_t *collection = mongodb_manager_get_collection(SITE_SETTINGS_COLLECTION);
+    if (!collection) return false;
+
+    bson_t *query = bson_new();
+    mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(collection, query, NULL, NULL);
+
+    bool result = false;
+    const bson_t *doc;
+    if (mongoc_cursor_next(cursor, &doc)) {
+        bson_iter_t iter;
+        if (bson_iter_init_find(&iter, doc, "home_layout") && BSON_ITER_HOLDS_UTF8(&iter))
+            result = strcmp(bson_iter_utf8(&iter, NULL), "digest") == 0;
+    }
+
+    bson_destroy(query);
+    mongoc_cursor_destroy(cursor);
+    mongoc_collection_destroy(collection);
+    return result;
+}
+
+int cms_update_home_settings(bool hide_blog, bool hide_news, bool layout_digest) {
     bson_t *set_doc = bson_new();
     bson_append_bool(set_doc, "hide_home_blog", -1, hide_blog);
     bson_append_bool(set_doc, "hide_home_news", -1, hide_news);
+    bson_append_utf8(set_doc, "home_layout", -1, layout_digest ? "digest" : "classic", -1);
     return upsert_set(set_doc);
 }
 

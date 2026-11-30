@@ -36,10 +36,17 @@ int cms_set_active_theme(const char *key);
 // (every epoch). false if unset/unreachable - the list shows by default.
 bool cms_get_hide_home_section(const char *type);
 
-// db.site_settings.updateOne({}, {$set: {hide_home_blog, hide_home_news}},
-// {upsert: true}). Returns 0 on success, -1 on a DB error or if mongodb is
-// not ready.
-int cms_update_hide_home_sections(bool hide_blog, bool hide_news);
+// site_settings.home_layout == "digest": the home page features the newest
+// news entry where the home content starts, and shows the blog beside a
+// column of the news before it (orchestrator.c, home_news.h). false - the
+// classic layout, one list under the other - when unset, any other value, or
+// unreachable, so a site that never sets it keeps its home page as it was.
+bool cms_get_home_layout_digest(void);
+
+// db.site_settings.updateOne({}, {$set: {hide_home_blog, hide_home_news,
+// home_layout: "digest" | "classic"}}, {upsert: true}). Returns 0 on success,
+// -1 on a DB error or if mongodb is not ready.
+int cms_update_home_settings(bool hide_blog, bool hide_news, bool layout_digest);
 
 // "Under construction" mode: while site_settings.under_construction is true,
 // every visitor but an Administrador (and an Autor, with

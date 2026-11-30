@@ -198,7 +198,9 @@ char *site_settings_general_page(int epoch, const char *lang, const char *site_n
                              BOAT_RUDDER_VERSION, home->hide_home_blog ? " checked" : "",
                              home->under_construction ? " checked" : "", pages, comments,
                              home->under_construction_authors ? " checked" : "", translation,
-                             home->hide_home_news ? " checked" : "");
+                             home->hide_home_news ? " checked" : "",
+                             home->home_layout_digest ? "" : " checked",
+                             home->home_layout_digest ? " checked" : "");
 
 cleanup:
     free(page_tpl);

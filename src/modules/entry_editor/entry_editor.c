@@ -81,13 +81,27 @@ static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageI
         return NULL;
     }
 
+    // A news entry's edition line (header.edition), which only the home
+    // page's featured news shows - no other type has a field for it.
+    bool is_news = entry->type && strcmp(entry->type, "news") == 0;
+    char *edition_tpl = is_news ? load_template("dashboard/entries/editor/header-edition_epoch%d.html", epoch)
+                                : NULL;
+
     char *panels = strdup("");
     for (size_t i = 0; panels && i < lang_count; i++) {
+        char *edition = NULL;
+        if (edition_tpl && entry->header_edition_values) {
+            char encoded[1024];
+            html_encode(encoded, entry->header_edition_values[i], sizeof(encoded));
+            edition = render_template(edition_tpl, encoded);
+        }
         char *panel = render_template(panel_tpl, langs[i].code, entry->header_title_values[i],
-                                       entry->header_summary_values[i]);
+                                       entry->header_summary_values[i], edition ? edition : "");
         panels = panel ? str_append(panels, panel) : NULL;
         free(panel);
+        free(edition);
     }
+    free(edition_tpl);
 
     const char *author_name = entry->header_author_name ? entry->header_author_name : "";
     const char *hide_author = entry->header_hide_author ? "checked" : "";

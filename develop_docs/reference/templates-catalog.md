@@ -60,12 +60,14 @@ shipped themes (`dark`, `light`) contain the same set.
 | | `menu-page` | −1 | 1 | | `/menu` page body (arg: return path) |
 | `mainbanner/` | `mainbanner` | −1…3 | 0 | `SITE_NAME` | home banner fallback (`cms_get_theme_banner()`) |
 | `home-content/` | `home-content`, `home-content-item` | −1…3 | 1-2 / 3-4 | | home page "welcome" entry (`home_content.c`) |
-| `home-blog/` | `home-blog`, `home-blog-item`, `empty` | −1…3 | 2-3 / 6-11 / 0-1 | | blog list - home section, `/blog`, category listing (`blog_list.c`) |
+| `home-blog/` | `home-blog`, `home-blog-item`, `empty`, `home-blog-more` | −1…3 | 2-3 / 6-11 / 0-1 / 1 | | blog list - home section, `/blog`, category listing (`blog_list.c`); `home-blog-more` (the section's path) closes the digest layout's blog column (`home_blog_limited()`) - shared copy only |
+| `home-news/` | `home-news-featured`, `home-news-featured-image`, `home-news-side`, `home-news-side-item`, `home-news-side-image`, `home-news-columns`, `home-news-blog` (epoch 2 only: the blog list's container beside the news - heading, items) | −1…3 (the `-image` ones 1…3 and 2…3) | featured: link, masthead, title, summary, categories, date, image (3), + text color, date color, band color (1-2; 0/−1 stop at the date) · image: link, URL · side: items, section path, + text color (1-2) · side item: link, title, categories, date, image (2-3), + date color (1: in place of the image) · columns: blog, news, + epoch 3's `--side-only` modifier / epoch 2's ` background="…"` attribute | | the home page's digest layout (`home_news.c`, [rendering.md](rendering.md#home-layouts-classic-and-digest)) - shared copies only |
 | `category-menu/` | `category-menu`, `-item`, `-item-selected`, `-separator` | −1…3 | 1-3 | | category bar on blog pages (`category_menu.c`) |
 | | `category-menu-more` | 0…3 | 1-2 | | *See more...* after the 15 most visited (return path; epochs 1-2 a color) |
 | | `category-menu-compact` | −1 | 1 | | WML: single `[Categories]` link |
 | | `category-menu-page` | −1…3 | 2 | | `/blog/categories` page body (menu, back link) |
 | `page/` | `page-home` | −1…3 | 4 | `FOOTER` | home page wrapper (`buildHomeWebSite()`) |
+| `page/` | `page-home-digest` | −1…3 | 5 (menu, banner, featured news, home content, columns) | `FOOTER` | home page wrapper of the digest layout - shared copy only |
 | `.` | `styles_epoch3.css` | 3 | - | | public epoch 3 stylesheet, served via `/themes/<key>/styles_epoch3.css` (DB-overridable) |
 | `.` | `styles_admin_epoch3.css` | 3 | - | | admin epoch 3 stylesheet (login, dashboard), served via `/themes/<key>/styles_admin_epoch3.css` (DB-overridable; optional, falls back to the configured `theme`'s) |
 | `assets/` | `blog-list/`, `footer/`, `mainbanner/`, `menu/`, `social-networks/` | | | | the theme's own images (dashboard uploads go to `html/content/themes/<key>/`, see [themes.md](themes.md#7-theme-uploads-and-wbmp-conversion)) |

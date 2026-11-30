@@ -108,6 +108,17 @@ char *home_content(int epoch, const char *lang) {
     return wrap_content(epoch, items);
 }
 
+char *home_content_page(int epoch, const char *lang) {
+    CmsEntry entry;
+    char *result = NULL;
+    if (cms_get_entry_by_link("/", lang, 0, &entry))
+        result = wrap_content(epoch, entry_page_render_content(&entry, epoch));
+    else
+        result = strdup("");
+    cms_entry_free(&entry);
+    return result;
+}
+
 char *home_content_entry(const CmsEntry *entry, int epoch) {
     return wrap_content(epoch, entry_page_render_content(entry, epoch));
 }

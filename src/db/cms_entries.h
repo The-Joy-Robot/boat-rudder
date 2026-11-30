@@ -12,6 +12,12 @@
 // header.date first; ?page=N moves through the rest.
 #define BLOG_LIST_LIMIT 10
 
+// The home page's "digest" layout (site_settings.home_layout, see
+// cms_get_home_layout_digest()): the blog cards in its main column, and the
+// news entries listed beside them after the featured one.
+#define HOME_DIGEST_BLOG_LIMIT 4
+#define HOME_DIGEST_NEWS_SIDE_LIMIT 4
+
 // Maximum number of "entries" documents (any type, enabled == true) returned by
 // cms_get_admin_entries() for the /dashboard/entries listing, newest header.date first.
 #define ENTRIES_LIST_LIMIT 100
@@ -38,6 +44,7 @@ typedef struct {
     char *header_image_url;
     char *header_title;
     char *header_summary;
+    char *header_edition; // header.edition: "Issue #01 · December 1-15" on a news digest, "" if absent
     char *header_author;
     char  header_date[16]; // "YYYY-MM-DD", empty if absent
     bool  header_hide_author; // header.hide_author: public views omit the byline
@@ -81,6 +88,7 @@ typedef struct {
     char *header_image_url;
     char *header_title;
     char *header_summary;
+    char *header_edition; // header.edition: "Issue #01 · December 1-15" on a news digest, "" if absent
     char *header_author;
     char  header_date[16]; // "YYYY-MM-DD", empty if absent
     bool  header_hide_author; // header.hide_author: public views omit the byline

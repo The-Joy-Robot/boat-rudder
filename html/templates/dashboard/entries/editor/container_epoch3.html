@@ -1861,6 +1861,9 @@
       if (!panel) continue;
       params.set('title_' + code, panel.querySelector('[name="title"]').value);
       params.set('summary_' + code, panel.querySelector('[name="summary"]').value);
+      // News only: the field is not there for any other type.
+      var edition = panel.querySelector('[name="edition"]');
+      if (edition) params.set('edition_' + code, edition.value);
     }
     return postForm(apiUrl('/header'), params).then(function (data) {
       setStatus(data.ok ? 'Header saved' : 'Error: ' + data.error, data.ok ? 'saved' : 'error');
@@ -2032,7 +2035,7 @@
     var jobs = [];
     var header = document.getElementById('headerSidebar');
     var written = function (value) { return !overwrite && value.trim(); };
-    ['title', 'summary'].forEach(function (name) {
+    ['title', 'summary', 'edition'].forEach(function (name) {
       var from = langField(header, source, name), to = langField(header, target, name);
       if (!from || !to || !from.value.trim() || written(to.value)) return;
       jobs.push({ format: 'text', texts: [from.value], apply: function (t) { to.value = t[0]; } });
@@ -3064,6 +3067,17 @@
 
     var imgInput = document.querySelector('#headerSidebar [name="image_url"]');
     if (imgInput) imgInput.addEventListener('input', updateHeaderImagePreview);
+
+    // A news entry's summary length, beside its edition field: the home
+    // page's featured news shows the summary whole.
+    document.querySelectorAll('#headerSidebar [data-summary-count]').forEach(function (count) {
+      var panel = count.closest('.boat-rudder-entry-editor-block__lang-content');
+      var summary = panel && panel.querySelector('[name="summary"]');
+      if (!summary) return;
+      var update = function () { count.textContent = summary.value.length; };
+      summary.addEventListener('input', update);
+      update();
+    });
   }
 
   if (document.readyState === 'loading') {

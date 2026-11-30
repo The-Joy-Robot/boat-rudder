@@ -1157,6 +1157,7 @@ static void send_settings_general_page(void *ctx, HttpRequest *req, int epoch, c
         cms_get_under_construction(&stored.under_construction, &stored_page);
         stored.under_construction_page = stored_page ? stored_page : "";
         stored.under_construction_authors = cms_get_under_construction_authors();
+        stored.home_layout_digest = cms_get_home_layout_digest();
         home = &stored;
     }
 
@@ -4546,6 +4547,10 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                         char **title_values   = calloc(lang_count, sizeof(char *));
                         char **summary_values = calloc(lang_count, sizeof(char *));
+                        // header.edition is a news field (the editor shows it
+                        // for news only): NULL leaves every other type's alone.
+                        bool is_news = entry.type && strcmp(entry.type, "news") == 0;
+                        char **edition_values = is_news ? calloc(lang_count, sizeof(char *)) : NULL;
                         for (size_t i = 0; i < lang_count; i++) {
                             char field[40], value[1024];
 
@@ -4556,11 +4561,17 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                             snprintf(field, sizeof(field), "summary_%s", langs[i].code);
                             parse_urlencoded_field(req.body, req.body_length, field, value, sizeof(value));
                             summary_values[i] = strdup(value);
+
+                            if (edition_values) {
+                                snprintf(field, sizeof(field), "edition_%s", langs[i].code);
+                                parse_urlencoded_field(req.body, req.body_length, field, value, sizeof(value));
+                                edition_values[i] = strdup(value);
+                            }
                         }
 
                         if (cms_update_entry_header(id, image_url, date, hide_author, comments_closed,
                                                      langs, lang_count,
-                                                     title_values, summary_values) == 0) {
+                                                     title_values, summary_values, edition_values) == 0) {
                             response = build_json_response("{\"ok\":true}");
                         } else {
                             response = build_json_response_status("{\"ok\":false,\"error\":\"update failed\"}", "400 Bad Request");
@@ -4570,9 +4581,11 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         for (size_t i = 0; i < lang_count; i++) {
                             free(title_values[i]);
                             free(summary_values[i]);
+                            if (edition_values) free(edition_values[i]);
                         }
                         free(title_values);
                         free(summary_values);
+                        free(edition_values);
                     }
 
                     cms_entry_edit_free(&entry, lang_count);
@@ -4976,8 +4989,13 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                                        hide_str, sizeof(hide_str)) != 0;
                     bool hide_news = parse_urlencoded_field(req.body, req.body_length, "hide_home_news",
                                                             hide_str, sizeof(hide_str)) != 0;
+                    // Anything but "digest" (or no field at all) is the classic layout.
+                    char layout_str[16];
+                    bool digest = parse_urlencoded_field(req.body, req.body_length, "home_layout",
+                                                         layout_str, sizeof(layout_str)) != 0 &&
+                                  strcmp(layout_str, "digest") == 0;
 
-                    if (cms_update_hide_home_sections(hide, hide_news) == 0) {
+                    if (cms_update_home_settings(hide, hide_news, digest) == 0) {
                         char *response = build_redirect_response("/dashboard/settings", "", epoch);
                         send_or_error(ctx, response, req.method, epoch);
                     } else {
@@ -4985,7 +5003,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         char *page = NULL;
                         cms_get_under_construction(&under_construction, &page);
                         SiteHomeSettings home = { hide, hide_news, under_construction, page ? page : "",
-                                                  cms_get_under_construction_authors() };
+                                                  cms_get_under_construction_authors(), digest };
                         char *name = cms_get_site_name();
                         send_settings_general_page(ctx, &req, epoch, content_lang, name, &home,
                             "Could not save the home page settings.", NULL);
@@ -5032,7 +5050,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         send_or_error(ctx, response, req.method, epoch);
                     } else {
                         SiteHomeSettings home = { cms_get_hide_home_section("blog"),
-                                                  cms_get_hide_home_section("news"), enabled, page, authors };
+                                                  cms_get_hide_home_section("news"), enabled, page, authors,
+                                                  cms_get_home_layout_digest() };
                         char *name = cms_get_site_name();
                         send_settings_general_page(ctx, &req, epoch, content_lang, name, &home,
                                                    error_message, NULL);

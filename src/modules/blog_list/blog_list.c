@@ -259,12 +259,18 @@ static char *render_pager(int epoch, const char *base_url, int page, int pages) 
 // The one implementation. `heading` is printed above the list; `limit` caps
 // the query; `category_id_hex` filters it when non-NULL. With a `base_url`,
 // the list is page `page` of all the entries, with a pager; without one
-// (the home), just the newest `limit`.
+// (the home), just the newest `limit` - followed, with a `more_url`, by a
+// link to the section's own listing (home-blog/home-blog-more_epoch<N>.html).
+// `content_fmt` replaces home-blog/home-blog_epoch<N>.html as the list's
+// container (NULL keeps it); such a container gets no epoch 2 background -
+// the one around it paints it (see blog_list_background_attr()).
 static char *render_list(int epoch, const char *lang, const EntrySection *section, const char *heading,
                           int limit, const char *category_id_hex,
-                          const char *base_url, int page, int *found) {
+                          const char *base_url, int page, int *found, const char *more_url,
+                          const char *content_fmt) {
     char *item_path    = generate_url_theme("home-blog/home-blog-item_epoch%d.html", epoch);
-    char *content_path = generate_url_theme("home-blog/home-blog_epoch%d.html", epoch);
+    char *content_path = generate_url_theme(content_fmt ? content_fmt : "home-blog/home-blog_epoch%d.html",
+                                            epoch);
 
     char *item_tpl    = item_path    ? read_file_to_string(item_path)    : NULL;
     char *content_tpl = content_path ? read_file_to_string(content_path) : NULL;
@@ -327,6 +333,12 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
         if (items && base_url) {
             pager = render_pager(epoch, base_url, page, pages);
             items = pager ? str_append(items, pager) : NULL;
+        } else if (items && more_url) {
+            char *more_tpl = load_template("home-blog/home-blog-more_epoch%d.html", epoch);
+            char *more = more_tpl ? render_template(more_tpl, more_url) : NULL;
+            items = more ? str_append(items, more) : (free(items), NULL);
+            free(more);
+            free(more_tpl);
         }
     }
 
@@ -335,7 +347,7 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
             ? render_template(content_tpl, colors.home_content_text, heading, items)
             : render_template(content_tpl, heading, items);
     }
-    if (result && epoch == EPOCH_MIDDLE) {
+    if (result && epoch == EPOCH_MIDDLE && !content_fmt) {
         char *list_bg = epoch2_image_url(cms_get_theme_home_blog_background(request_theme(), EPOCH_MIDDLE));
         if (list_bg) result = set_table_background(result, list_bg);
         free(list_bg);
@@ -351,16 +363,52 @@ cleanup:
 }
 
 char *home_blog(int epoch, const char *lang, const EntrySection *section) {
-    return render_list(epoch, lang, section, section->latest, HOME_BLOG_LIMIT, NULL, NULL, 1, NULL);
+    return render_list(epoch, lang, section, section->latest, HOME_BLOG_LIMIT, NULL, NULL, 1, NULL, NULL,
+                       NULL);
+}
+
+char *home_blog_limited(int epoch, const char *lang, const EntrySection *section, int limit,
+                        bool in_columns) {
+    // Epoch 2's list is a fixed-width table with its own background: beside
+    // the news it takes a container that fills its cell and leaves the
+    // background to the columns' table, so both columns share it.
+    const char *content_fmt = (in_columns && epoch == EPOCH_MIDDLE)
+        ? "home-news/home-news-blog_epoch%d.html" : NULL;
+    return render_list(epoch, lang, section, section->latest, limit, NULL, NULL, 1, NULL, section->path,
+                       content_fmt);
+}
+
+char *blog_list_background_attr(int epoch) {
+    if (epoch != EPOCH_MIDDLE) return strdup("");
+
+    // The theme customizer's image first, then the theme's own: the
+    // background="..." its home-blog_epoch2.html is shipped with.
+    char *url = epoch2_image_url(cms_get_theme_home_blog_background(request_theme(), EPOCH_MIDDLE));
+    if (!url) {
+        char *tpl = load_template("home-blog/home-blog_epoch%d.html", epoch);
+        static const char ATTR[] = " background=\"";
+        char *value = tpl ? strstr(tpl, ATTR) : NULL;
+        char *end = value ? strchr(value + sizeof(ATTR) - 1, '"') : NULL;
+        if (end) {
+            value += sizeof(ATTR) - 1;
+            url = strndup(value, (size_t)(end - value));
+        }
+        free(tpl);
+    }
+
+    char *attr = url && url[0] ? render_template(" background=\"%s\"", url) : strdup("");
+    free(url);
+    return attr;
 }
 
 char *blog_list(int epoch, const char *lang, const EntrySection *section,
                 const char *base_url, int page, int *found) {
-    return render_list(epoch, lang, section, section->name, BLOG_LIST_LIMIT, NULL, base_url, page, found);
+    return render_list(epoch, lang, section, section->name, BLOG_LIST_LIMIT, NULL, base_url, page, found,
+                       NULL, NULL);
 }
 
 char *blog_list_category(int epoch, const char *lang, const EntrySection *section,
                          const char *category_id_hex, const char *base_url, int page, int *found) {
     return render_list(epoch, lang, section, section->name, BLOG_LIST_LIMIT, category_id_hex,
-                       base_url, page, found);
+                       base_url, page, found, NULL, NULL);
 }

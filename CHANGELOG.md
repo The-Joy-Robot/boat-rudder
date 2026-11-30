@@ -16,6 +16,15 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 - The home page shows "Latest News" under "Latest Blog Posts" once there is news, and
   *Settings → Home page* can hide either list.
 - *News* in the entry editor's *Type* (Administradores; Autores still write blog posts).
+- A second home page layout, *Featured news* (*Settings → Home page → Layout*), for a site that
+  publishes its news as a periodic digest: the newest news entry - a masthead line, its title,
+  the whole summary, categories and cover - where the home content starts, the home content under
+  it, then the latest four blog posts beside a column with the four news before it. Side by side
+  on epoch 3 (one column under 900px) and epoch 2 (tables); one under the other on epochs 1, 0 and
+  WAP, in the same order. It falls back to the classic layout while no news is published or the
+  news is hidden; *Classic* stays the default, unchanged.
+- An optional *Edition* line on news entries ("Issue #01 · November 16-30, 2026", per language),
+  shown as the featured news' masthead, with a count of the summary's characters beside it.
 - A blog post that becomes news keeps its old address: `/blog/<link>` answers a permanent
   redirect (301) to `/news/<link>`.
 - `scripts/migrations/2026-11-30-news-type.js` turns the blog posts of one category into news,

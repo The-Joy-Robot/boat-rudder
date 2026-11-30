@@ -159,7 +159,10 @@ rules, since they are written unescaped:
 | 2 | the first `<table>`'s `background="…"` of `home-blog_epoch2.html` | the first `<table>`'s `background="…"` of `home-blog-item_epoch2.html` |
 
 Epoch 3's rules are appended to the `{{THEME_COLORS}}` block (`splice_theme_colors()`), after the
-stylesheet, so they win. Epoch 2's attribute is swapped - or added when the template has none -
+stylesheet, so they win. In the home page's digest layout the list background covers both
+columns - the wrapper is a `.boat-rudder-home-blog` too, and the blog list nested in it drops its
+own (`.boat-rudder-home-columns .boat-rudder-home-blog`, see
+[rendering.md](rendering.md#home-layouts-classic-and-digest)). Epoch 2's attribute is swapped - or added when the template has none -
 by `set_table_background()` in `blog_list.c`; the theme's template keeps its own default, so an
 updated template, or a theme without the setting, renders as shipped.
 

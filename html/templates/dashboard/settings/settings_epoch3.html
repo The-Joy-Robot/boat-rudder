@@ -32,11 +32,28 @@
           <input type="checkbox" name="hide_home_news" value="1"%11$s>
           Hide latest news
         </label>
-        <button class="boat-rudder-btn boat-rudder-btn--primary" type="submit">Save</button>
       </div>
       <p class="boat-rudder-dashboard__hint">Removes the "Latest Blog Posts" or "Latest News" list
          from the home page in every epoch. The blog and the news stay at <code>/blog</code> and
          <code>/news</code>; the news list shows only once something is published there.</p>
+      <label>Layout</label>
+      <div class="boat-rudder-dashboard__site-name-row">
+        <label class="boat-rudder-dashboard__asset-check">
+          <input type="radio" name="home_layout" value="classic"%12$s>
+          Classic
+        </label>
+        <label class="boat-rudder-dashboard__asset-check">
+          <input type="radio" name="home_layout" value="digest"%13$s>
+          Featured news
+        </label>
+        <button class="boat-rudder-btn boat-rudder-btn--primary" type="submit">Save</button>
+      </div>
+      <p class="boat-rudder-dashboard__hint"><b>Classic</b>: the home content, then the latest blog
+         posts and the latest news, one list under the other. <b>Featured news</b>: the newest news
+         entry (its title, summary, picture and the optional <i>edition</i> line) where the home
+         content starts, then the blog beside a column of the four news before it - side by side
+         on modern browsers and Netscape-era tables, one under the other on older epochs and WAP.
+         It falls back to Classic while no news is published or "Hide latest news" is checked.</p>
     </form>
   </section>
 

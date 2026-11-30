@@ -83,7 +83,10 @@ template (3 `%s`: block_id, lang_fields, extra_data).
 - **Settings panel** (`#editorSettings`, `.boat-rudder-entry-editor__sidebar`): the meta section
   (`meta_epoch3.html` + `category-option_epoch3.html` per category) and the post header
   (`header_epoch3.html` - cover image, date, read-only author - plus one
-  `header-lang-tab_epoch3.html` per language with its title and summary). See
+  `header-lang-tab_epoch3.html` per language with its title and summary - and, for a news entry,
+  `header-edition_epoch3.html`: the optional *Edition* line the home page's featured news shows
+  above its title, with a live count of the summary's characters, which that block shows
+  whole). See
   [Settings panel](#settings-panel).
 - **Sheet** (`.boat-rudder-entry-editor__main`): `blocks_epoch3.html` - the ordered list of
   content blocks and "+ Add block" - see [The sheet](#the-sheet).
@@ -391,7 +394,8 @@ arrows are what work on touch screens and from the keyboard, where HTML5 drag-an
 
 ### Save functions
 - `saveMeta()` - POSTs `link`, `type`, `enabled` (checkbox), `categories` (multi) to `.../meta`.
-- `saveHeader()` - POSTs `image_url`, `date`, `hide_author`, `title_<lang>`, `summary_<lang>` to
+- `saveHeader()` - POSTs `image_url`, `date`, `hide_author`, `title_<lang>`, `summary_<lang>`
+  (and `edition_<lang>` when the panel has the field: news entries) to
   `.../header`. The author name is read-only and never submitted; `hide_author` is sent
   explicitly as `1`/`0`, because an unchecked checkbox submits nothing and the server could not
   otherwise tell "unchecked" from "field absent".
@@ -494,7 +498,7 @@ All of them answer `application/json; charset=UTF-8`.
 | `/dashboard/entries/<id>/edit` | `GET` | `entry_editor_page()` via `buildPageWebSite()`; `404` on a bad ObjectId, `302 /dashboard` if `!can_edit_entry()` |
 | `/dashboard/entries/<id>/delete` | `POST` | `require_admin_session()` - Administrador only. `cms_delete_entry()`, `302 /dashboard` |
 | `.../api/entries/<id>/meta` | `POST` | `link`, `enabled` (checkbox), `categories` (multi-value); `type` is read from the form for an Administrador (default `"page"`) and forced to `"blog"` for an Autor, so a post can never become a page. `cms_update_entry_meta()` → `{"ok":true}` \| `400 {"ok":false,"error":"update failed"}` |
-| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry. The author is **not** submitted (`header.author_id` is set at creation and shown read-only); `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
+| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry - plus `edition_<lang>` for a news entry (`header.edition`; any other type's is left untouched). The author is **not** submitted (`header.author_id` is set at creation and shown read-only); `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
 | `.../api/entries/<id>/content` | `POST` | `content_count` (capped at 200) plus `content_<i>_id`/`_type`/`_order`/`_extra_data`/`_text_<lang>` per block → `CmsContentBlockEdit[]` → `cms_update_entry_content()` (full `content[]` replace) + gallery upsert (§6) → `{"ok":true,"ids":[...]}` (see below) |
 | `.../api/entries/<id>/blocks` | `POST` | `type`, `order` → `cms_add_entry_content_block()` (`$push` of an empty block), rendered via `entry_editor_render_block()` → `{"ok":true,"block_id":"...","html":"..."}` (HTML escaped with `json_escape_alloc()`) \| `400 ... "create failed"` |
 | `.../api/entries/<id>/blocks/<block_id>/delete` | `POST` | `cms_remove_entry_content_block()` (`$pull` by `_id`) → same shape (`"error":"remove failed"`) |

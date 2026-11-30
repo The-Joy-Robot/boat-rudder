@@ -6,6 +6,7 @@
 #include "../utils/detect_epoch.h"
 #include "../modules/blog_list/blog_list.h"
 #include "../modules/home_content/home_content.h"
+#include "../modules/home_news/home_news.h"
 #include "../modules/menu/menu.h"
 #include "../modules/mainbanner/mainbanner.h"
 #include "../utils/generate_url_theme.h"
@@ -43,6 +44,76 @@ static char *build_home_layout(int epoch, const char *page_title, char *html_men
     return result;
 }
 
+// The digest layout's page/page-home-digest_epoch<N>.html: menu, main
+// banner, featured news, home content, then the blog and news columns.
+// Takes ownership of every region; NULL in any of them fails the page.
+static char *build_home_digest_layout(int epoch, const char *page_title, char *html_menu,
+                                      char *html_featured, char *html_content,
+                                      char *html_columns) {
+    char *path = generate_url_theme("page/page-home-digest_epoch%d.html", epoch);
+    char *raw  = path ? read_file_to_string(path) : NULL;
+    free(path);
+
+    char *html_mainbanner = mainbanner(epoch);
+
+    char *result = NULL;
+    if (raw && page_title && html_menu && html_mainbanner && html_featured && html_content &&
+        html_columns) {
+        char *fragment = render_template(raw, html_menu, html_mainbanner, html_featured,
+                                          html_content, html_columns);
+        result = page_layout_wrap(fragment, page_title, epoch);
+    }
+
+    free(raw);
+    free(html_menu);
+    free(html_mainbanner);
+    free(html_featured);
+    free(html_content);
+    free(html_columns);
+
+    return result;
+}
+
+// The home page in the digest layout (site_settings.home_layout, see
+// home_news.h): the newest news entry featured, the "/" entry under it, then
+// the blog beside the news before the featured one. NULL when there is no
+// published news to feature - or on failure - and the caller falls back to
+// the classic layout, so a site never gets an empty digest.
+static char *build_home_digest(int epoch, const char *lang, const char *title) {
+    const EntrySection *news_section = entry_section_for_type("news");
+    const EntrySection *blog_section = entry_section_for_type("blog");
+    if (!news_section || !blog_section) return NULL;
+
+    // One query: the featured entry and the ones listed beside the blog.
+    CmsBlogListItem *news = NULL;
+    size_t news_count = 0;
+    cms_get_blog_entries(lang, news_section->type, 0, 1 + HOME_DIGEST_NEWS_SIDE_LIMIT,
+                         &news, &news_count);
+    if (news_count == 0) {
+        cms_blog_list_free(news, news_count);
+        return NULL;
+    }
+
+    char *featured = home_news_featured(epoch, news_section, &news[0]);
+    char *blog = cms_get_hide_home_section(blog_section->type)
+        ? strdup("")
+        : home_blog_limited(epoch, lang, blog_section, HOME_DIGEST_BLOG_LIMIT, news_count > 1);
+
+    // With nothing before the featured entry there is no news column: the
+    // blog keeps the full width, as in the classic layout.
+    char *columns;
+    if (news_count > 1) {
+        char *side = home_news_previous(epoch, news_section, &news[1], news_count - 1);
+        columns = home_news_columns(epoch, blog, side);
+    } else {
+        columns = blog;
+    }
+    cms_blog_list_free(news, news_count);
+
+    return build_home_digest_layout(epoch, title, menu("/", epoch), featured,
+                                    home_content_page(epoch, lang), columns);
+}
+
 char *buildHomeWebSite(int epoch, const char *lang) {
     // The site's own name (site_settings.site_name), not the hardcoded
     // "Boat Rudder" - that's the software, not any particular site built
@@ -52,6 +123,15 @@ char *buildHomeWebSite(int epoch, const char *lang) {
     char *site_name = cms_get_site_name();
     char *title = render_template("%s - Home", site_name ? site_name : "Boat Rudder");
     free(site_name);
+
+    // The digest layout replaces both lists, and needs the news shown.
+    if (title && cms_get_home_layout_digest() && !cms_get_hide_home_section("news")) {
+        char *digest = build_home_digest(epoch, lang, title);
+        if (digest) {
+            free(title);
+            return digest;
+        }
+    }
 
     // One list per section - "Latest Blog Posts", then "Latest News" - each
     // hidden from /dashboard/settings (no entries query then either). The

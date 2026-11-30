@@ -15,6 +15,7 @@ typedef struct {
     bool        under_construction;
     const char *under_construction_page; // entries.link of a "page" entry, "" for none
     bool        under_construction_authors; // Autores may still sign in and edit
+    bool        home_layout_digest; // site_settings.home_layout == "digest"
 } SiteHomeSettings;
 
 // /dashboard/settings - the site name form, the home page and under

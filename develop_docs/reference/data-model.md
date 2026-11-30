@@ -71,6 +71,8 @@ Design rationale: [plans/cms-entry-model-plan.md](../plans/cms-entry-model-plan.
   "header": {
     "title":   map<lang,string>,
     "summary": map<lang,string>,
+    "edition": map<lang,string>,     // news only, optional: "Issue #01 · November 16-30, 2026",
+                                     // the masthead line of the featured news (digest home layout)
     "image_url": "/content/posts/<user>/<dir>/photo.jpg", // bare path, no size suffix
     "author_id": ObjectId,           // -> users._id, resolved to users.name at render time
     "date": ISODate,                 // shown as "YYYY-MM-DD"
@@ -226,6 +228,7 @@ A singleton (always updated with filter `{}` and `upsert: true`).
 
 ```jsonc
 { "_id": ObjectId, "site_name": "My Site", "active_theme": "dark", "hide_home_blog": false, "hide_home_news": false,
+  "home_layout": "classic",
   "under_construction": false, "under_construction_page": "coming-soon",
   "under_construction_authors": false }
 ```
@@ -233,7 +236,10 @@ A singleton (always updated with filter `{}` and `upsert: true`).
 `site_name` defaults to `"Boat Rudder"` and replaces the `{{SITE_NAME}}` token in titles and
 templates. `active_theme` is only honored if `html/themes/<key>/` exists. `hide_home_blog`
 (and `hide_home_news`, the same for the news' list)
-(absent means `false`) hides the home page's "Latest Blog Posts" list. `under_construction`
+(absent means `false`) hides the home page's "Latest Blog Posts" list. `home_layout` is
+`"classic"` (also when absent or anything else) or `"digest"`: the newest news featured above the
+home content and the blog beside the news before it - see
+[rendering.md](rendering.md#home-layouts-classic-and-digest). `under_construction`
 (absent means `false`) puts the site in maintenance mode (the code's historical name is "under
 construction"): every visitor but an Administrador gets
 the `page` entry whose `link` is `under_construction_page` (see

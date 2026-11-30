@@ -2,6 +2,7 @@
 #define BLOG_LIST_H
 
 #include "../../utils/entry_section.h"
+#include <stdbool.h>
 
 // The blog list, in its three appearances.
 //
@@ -25,6 +26,21 @@
 // Up to HOME_BLOG_LIMIT entries, newest first, under the section's home
 // heading ("Latest Blog Posts", "Latest News").
 char *home_blog(int epoch, const char *lang, const EntrySection *section);
+
+// As home_blog(), with `limit` entries and, under them, a link to the
+// section's own listing (home-blog/home-blog-more_epoch<N>.html takes its
+// path) - the blog of the home page's "digest" layout. `in_columns`: it goes
+// beside the news column (home_news_columns()), so on epoch 2 it takes
+// home-news/home-news-blog_epoch2.html - no background, no fixed width -
+// instead of home-blog_epoch2.html.
+char *home_blog_limited(int epoch, const char *lang, const EntrySection *section, int limit,
+                        bool in_columns);
+
+// Epoch 2: ` background="<url>"` - the home blog list's background (the
+// theme customizer's image, else the one the theme's home-blog_epoch2.html
+// carries) for a table that paints it around the list instead - or "" when
+// there is none, and on every other epoch. Malloc'd; NULL on allocation failure.
+char *blog_list_background_attr(int epoch);
 
 // Page `page` (1 = newest) of BLOG_LIST_LIMIT entries, newest first, under
 // the section's name ("Blog", "News"), with a pager under them when there is more than one page - its

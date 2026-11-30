@@ -14,12 +14,13 @@
 #include <strings.h>
 #include <time.h>
 
-// Resolves header.image_url/title/summary/author/date from doc's "header" subdocument,
-// with title/summary/author resolved to `lang` (map<lang,string>). All output strings are
+// Resolves header.image_url/title/summary/edition/author/date from doc's "header" subdocument,
+// with title/summary/edition/author resolved to `lang` (map<lang,string>). All output strings are
 // malloc'd ("" on absence); date is "YYYY-MM-DD" or "" if absent.
 static void resolve_header_fields(const bson_t *doc, const char *lang,
                                    char **image_url, char **title, char **summary,
-                                   char **author, char date[16], bool *hide_author) {
+                                   char **edition, char **author, char date[16],
+                                   bool *hide_author) {
     bson_iter_t iter;
     *hide_author = false;
 
@@ -27,6 +28,7 @@ static void resolve_header_fields(const bson_t *doc, const char *lang,
         *image_url = strdup("");
         *title     = strdup("");
         *summary   = strdup("");
+        *edition   = strdup("");
         *author    = strdup("");
         date[0]    = '\0';
         return;
@@ -45,6 +47,8 @@ static void resolve_header_fields(const bson_t *doc, const char *lang,
 
     *title   = resolve_lang_map(&header, "title", lang);
     *summary = resolve_lang_map(&header, "summary", lang);
+    // Only news digests carry one (the entry editor shows the field for news).
+    *edition = resolve_lang_map(&header, "edition", lang);
 
     // header.hide_author lets a page opt out of showing a byline (pages like
     // "Projects" are not authored articles). The name is still resolved so the
@@ -72,7 +76,8 @@ static void resolve_header_fields(const bson_t *doc, const char *lang,
 
 static void parse_header(const bson_t *doc, const char *lang, CmsEntry *out) {
     resolve_header_fields(doc, lang, &out->header_image_url, &out->header_title,
-                           &out->header_summary, &out->header_author, out->header_date,
+                           &out->header_summary, &out->header_edition,
+                           &out->header_author, out->header_date,
                            &out->header_hide_author);
 }
 
@@ -320,6 +325,7 @@ void cms_entry_free(CmsEntry *entry) {
     free(entry->header_image_url);
     free(entry->header_title);
     free(entry->header_summary);
+    free(entry->header_edition);
     free(entry->header_author);
 
     for (size_t i = 0; i < entry->category_count; i++) {
@@ -376,7 +382,8 @@ static void populate_entry_list_item(const bson_t *doc, const char *lang, CmsBlo
                     BSON_ITER_HOLDS_BOOL(&iter) && bson_iter_bool(&iter);
 
     resolve_header_fields(doc, lang, &item->header_image_url, &item->header_title,
-                           &item->header_summary, &item->header_author, item->header_date,
+                           &item->header_summary, &item->header_edition,
+                           &item->header_author, item->header_date,
                            &item->header_hide_author);
     resolve_category_names(doc, lang, &item->category_names, &item->category_links, &item->category_count);
 }
@@ -756,6 +763,7 @@ void cms_blog_list_free(CmsBlogListItem *items, size_t count) {
         free(items[i].header_image_url);
         free(items[i].header_title);
         free(items[i].header_summary);
+        free(items[i].header_edition);
         free(items[i].header_author);
 
         for (size_t j = 0; j < items[i].category_count; j++) {

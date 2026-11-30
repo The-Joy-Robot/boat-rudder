@@ -1,6 +1,13 @@
 # Home "news digest" layout - featured latest news + two columns
 
-> **Status**: proposed (2026-11-30). Not implemented.
+> **Status**: implemented (2026-11-30) - see
+> [rendering.md, "Home layouts"](../reference/rendering.md#home-layouts-classic-and-digest).
+> Decisions on the open questions (§9): the "/" entry stays under the featured news, and the
+> digest layout drops `home_content()`'s built-in placeholder when there is no "/" entry
+> (`home_content_page()`); the column lists any news; "In this issue" from the entry index is not
+> done. The "All posts →" link beside the blog heading was left out (it would change
+> `home-blog_epoch<N>.html`'s arguments); the blog column ends with "More posts" instead. WML
+> lists 3 previous news but gives them no `accesskey`s (the menu may use the same digits).
 
 ## 1. Context & Goal
 

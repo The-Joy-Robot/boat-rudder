@@ -161,7 +161,7 @@ All **E3, A**. Detailed behavior in [themes.md](themes.md) and [fonts.md](fonts.
 |---|---|---|---|
 | `GET`/`POST` | `/dashboard/settings` | `site_settings_general_page()` / `cms_update_site_name()` | Field `site_name`; GET query `error` (`favicon-type`, `favicon-16`, `favicon-size`, `favicon-write`) shows a favicon upload error |
 | `POST` | `/dashboard/settings/under-construction` | `cms_update_under_construction()` | Checkbox `under_construction` (absent means `false`) + `under_construction_page` (a `page` entry's `link`, drafts included; required when turning it on); `302` to `/dashboard/settings` |
-| `POST` | `/dashboard/settings/home` | `cms_update_hide_home_sections()` | Checkboxes `hide_home_blog`, `hide_home_news` (absent means `false`); `302` to `/dashboard/settings` |
+| `POST` | `/dashboard/settings/home` | `cms_update_home_settings()` | Checkboxes `hide_home_blog`, `hide_home_news` (absent means `false`) and the radio `home_layout` (`digest`; anything else or absent is `classic`); `302` to `/dashboard/settings` |
 | `POST` | `/dashboard/settings/favicon` | `favicon_ico_problem()` + write to `html/favicon<N>.ico` | Multipart `epoch` (`2`/`3`), `file` (`.ico`, ≤ 256 KiB; epoch 2 needs a 16x16 image); `302` to `/dashboard/settings`, with `?error=` on a rejected file |
 | `POST` | `/dashboard/settings/favicon/delete` | `unlink()` | Field `epoch`: back to the theme's own favicon; `302` to `/dashboard/settings` |
 | `GET` | `/dashboard/settings/themes` | `site_settings_themes_page()` | List of the directories under `html/themes/`: name, *Active* or *Set active*, *Customize* |
