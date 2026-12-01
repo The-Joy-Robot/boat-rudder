@@ -23,6 +23,11 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   on epoch 3 (one column under 900px) and epoch 2 (tables); one under the other on epochs 1, 0 and
   WAP, in the same order. It falls back to the classic layout while no news is published or the
   news is hidden; *Classic* stays the default, unchanged.
+- `/content`: everything the site publishes in one place - a search form (to `/search`) and the
+  newest five news, blog posts and pages, one list under the other, with "View all" to the news
+  and the blog, each row with the entry's picture on its left. Every epoch; add it to the menu
+  from the menu admin.
+- Search results show each entry's picture on their left (epochs 1-3).
 - An optional *Edition* line on news entries ("Issue #01 · November 16-30, 2026", per language),
   shown as the featured news' masthead, with a count of the summary's characters beside it.
 - A blog post that becomes news keeps its old address: `/blog/<link>` answers a permanent

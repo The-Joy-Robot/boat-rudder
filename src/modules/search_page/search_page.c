@@ -1,4 +1,5 @@
 #include "search_page.h"
+#include "../blog_list/blog_list.h"
 #include "../../utils/entry_section.h"
 #include "../../db/cms_search.h"
 #include "../../db/mongodb_manager.h"
@@ -23,7 +24,7 @@ static char *load_template(const char *subpath_fmt, int epoch) {
 
 // HTML-escaped copy of `src`; on WML also with '$' doubled, since a lone one
 // starts a variable reference there.
-static char *escape_alloc(const char *src, int epoch) {
+char *search_escape(const char *src, int epoch) {
     size_t cap = strlen(src) * 6 + 1;
     char *html = malloc(cap);
     if (!html) return NULL;
@@ -91,7 +92,7 @@ static void normalize_query(const char *raw, char *out, size_t size) {
 // language on epochs 0/1, the theme on epochs 1/2, a Host-less request's
 // site everywhere. WML's <go href> is tagged like any link, so it needs
 // nothing here.
-static char *hidden_fields(int epoch) {
+char *search_hidden_fields(int epoch) {
     char *out = strdup("");
     if (!out || epoch == EPOCH_WML) return out;
     if (epoch <= EPOCH_EARLY) {
@@ -113,6 +114,19 @@ static char *hidden_fields(int epoch) {
     return out;
 }
 
+char *search_result_image(int epoch, const char *link, const char *image_url) {
+    if (epoch < EPOCH_EARLY || !image_url || !image_url[0]) return strdup("");
+    char *tpl = load_template("search/search-image_epoch%d.html", epoch);
+    char *src = epoch == EPOCH_MODERN ? image_url_variant(image_url, "_small")
+                                      : blog_list_thumb_url(image_url, epoch);
+    char *src_enc = src ? search_escape(src, epoch) : NULL;
+    char *result = (tpl && src_enc) ? render_template(tpl, link, src_enc) : NULL;
+    free(tpl);
+    free(src);
+    free(src_enc);
+    return result;
+}
+
 static char *result_item(int epoch, const char *item_tpl, const char *mark_tpl, const CmsSearchResult *r) {
     // The home page's own entry is a page whose link is "/" itself.
     char url[600];
@@ -130,16 +144,19 @@ static char *result_item(int epoch, const char *item_tpl, const char *mark_tpl, 
     else
         snprintf(meta, sizeof(meta), "%s", section->name);
 
-    char *url_enc = escape_alloc(url, epoch);
-    char *title   = escape_alloc(r->title, epoch);
-    char *before  = escape_alloc(r->before, epoch);
-    char *match   = escape_alloc(r->match, epoch);
-    char *after   = escape_alloc(r->after, epoch);
+    char *url_enc = search_escape(url, epoch);
+    char *title   = search_escape(r->title, epoch);
+    char *before  = search_escape(r->before, epoch);
+    char *match   = search_escape(r->match, epoch);
+    char *after   = search_escape(r->after, epoch);
     char *marked  = match ? render_template(mark_tpl, match) : NULL;
     char *snippet = (before && marked && after) ? render_template("%s%s%s", before, marked, after) : NULL;
-    char *item    = (url_enc && title && snippet) ? render_template(item_tpl, url_enc, title, meta, snippet) : NULL;
+    char *image   = url_enc ? search_result_image(epoch, url_enc, r->image_url) : NULL;
+    char *item    = (url_enc && title && snippet && image)
+        ? render_template(item_tpl, url_enc, title, meta, snippet, image) : NULL;
 
     free(url_enc); free(title); free(before); free(match); free(after); free(marked); free(snippet);
+    free(image);
     return item;
 }
 
@@ -155,8 +172,8 @@ char *search_page(int epoch, const char *raw_query) {
 
     char query[SEARCH_QUERY_MAX + 1];
     normalize_query(raw_query, query, sizeof(query));
-    query_html = escape_alloc(query, epoch);
-    hidden = hidden_fields(epoch);
+    query_html = search_escape(query, epoch);
+    hidden = search_hidden_fields(epoch);
     if (!query_html || !hidden) goto cleanup;
 
     rows = strdup("");

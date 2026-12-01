@@ -40,6 +40,7 @@
 #include "../modules/language_page/language_page.h"
 #include "../modules/site_page/site_page.h"
 #include "../modules/search_page/search_page.h"
+#include "../modules/content_page/content_page.h"
 #include "../modules/comments/comments.h"
 #include "../modules/comments_admin/comments_admin.h"
 #include "../modules/theme_page/theme_page.h"
@@ -1177,7 +1178,8 @@ static void send_settings_general_page(void *ctx, HttpRequest *req, int epoch, c
 static int is_site_content_route(const char *url) {
     return strcmp(url, "/") == 0 || strncmp(url, "/page/", 6) == 0 ||
            entry_section_for_url(url, NULL) != NULL ||
-           strcmp(url, "/menu") == 0 || strcmp(url, "/search") == 0;
+           strcmp(url, "/menu") == 0 || strcmp(url, "/search") == 0 ||
+           strcmp(url, "/content") == 0;
 }
 
 // While site_settings.under_construction is on, sends the home page with the
@@ -3430,6 +3432,16 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 if (raw_q && strlen(raw_q) < sizeof(query)) url_decode(query, raw_q);
                 char *content = search_page(epoch, query);
                 char *body    = content ? buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Search", content, "/search") : NULL;
+                char *response = body ? build_epoch_response(body, "", epoch) : NULL;
+                free(body);
+                send_or_error(ctx, response, req.method, epoch);
+
+            } else if (strcmp(decoded_url, "/content") == 0) {
+                // Every epoch: a search form (to /search) and the newest
+                // news, blog posts and pages (see content_page.h).
+                int epoch = resolve_epoch(&req);
+                char *content = content_page(epoch, content_lang);
+                char *body    = content ? buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Content", content, "/content") : NULL;
                 char *response = body ? build_epoch_response(body, "", epoch) : NULL;
                 free(body);
                 send_or_error(ctx, response, req.method, epoch);

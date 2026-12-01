@@ -99,7 +99,9 @@ shipped themes (`dark`, `light`) contain the same set.
 | | `comment-client` | −1…3 | 2 (positional: label, icon URL) | | One browser or system icon next to a comment's name (`comment_client_html()`); text on −1 and 0 |
 | | `verify`, `verify-form` | −1…3 | 3 / 1 | | `/comments/verify` pages |
 | `search/` | `search` | −1…3 | 4 (`%1$s` query, `%2$s` summary, `%3$s` results, `%4$s` hidden fields) | | `/search` page: form, summary, results |
-| | `search-item` | −1…3 | 4 (`%1$s` URL, `%2$s` title, `%3$s` "Blog - date" / "Page", `%4$s` excerpt) | | one result |
+| `content/` | `content`, `content-list`, `content-all` | −1…3 | content: hidden fields, lists · list: heading, rows, view-all link or `""` · all: listing path | | `/content` page (`content_page.c`): the search form to `/search`, then a list per kind - its rows are `search/search-item`s (date or "Page", summary, picture) - shared copy only |
+| | `search-item` | −1…3 | 5 (`%1$s` URL, `%2$s` title, `%3$s` "Blog - date" / "Page", `%4$s` excerpt, `%5$s` the picture or `""` - epochs 0/−1 stop at the excerpt) | | one result - also a row of `/content` |
+| | `search-image` | 1…3 | 2 (link, picture URL: `_small` on 3, the `_micro` GIF on 1-2) | | the entry's picture at the result's left (`search_result_image()`), only when it has one |
 | | `search-mark` | −1…3 | 1 | | the matched words inside an excerpt (no trailing newline) |
 | `theme/` | `theme`, `theme-item` | 1, 2, 3 | 2 / 3-4 | | `/theme` page (no WML/epoch 0 variant) |
 

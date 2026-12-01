@@ -1121,6 +1121,22 @@ used to carry no visible text either; it has since been flattened to the same pl
 separator into the item template instead - that leaves one dangling after the last category,
 which is what epoch 0 used to do.
 
+### Content (`/content`)
+
+`content_page()` (`src/modules/content_page/`) puts what the site publishes in one place, in
+every epoch: a search form that submits to `/search` (the same hidden fields as the search page's
+own, `search_hidden_fields()`), then - one under the other - the newest `CONTENT_LIST_LIMIT` (5)
+**News**, **Blog** posts and **Pages**, newest `header.date` first (`cms_get_blog_entries()` for
+each type). Each row is a search result's own `search/search-item_epoch<N>.html`: link, title, the
+date ("Page" for a page), the summary cut to 160 bytes by `text_excerpt()` (WML leaves it out),
+escaped with `search_escape()`, and the entry's picture on its left when it has one
+(`search_result_image()`, as in the search results). News and blog end with "View all" to their listing; pages have
+no listing. The home page's own entry (`/`) and the maintenance page
+(`site_settings.under_construction_page`) are not listed; a kind with nothing published shows no
+list. Like `/search` it is site content, so maintenance mode stands in for it. Templates:
+`content/` ([templates-catalog.md](templates-catalog.md)); a menu item pointing at `/content` is
+added from the menu admin.
+
 ### Menu (all pages)
 
 The nav bar (`modules/menu/menu.c`, used by both `buildHomeWebSite()` and `buildPageWebSite()`)
@@ -1186,7 +1202,10 @@ would (`cms_get_entry_by_link()`), rich text reduced to plain text (tags dropped
 decoded), and kept only if the query is really there - so `<span` never matches markup. The
 first place it appears gives the excerpt: about 70 bytes before and 110 after, cut on words,
 the match wrapped in `search-mark_epoch<N>.html`. At most 30 results. A page whose `link` is `/`
-(the home entry) links to `/`.
+(the home entry) links to `/`. Each result shows the entry's
+picture (`header.image_url`) at its left when it has one - `search_result_image()`,
+`search/search-image_epoch<N>.html`: the `_small` variant on epoch 3, the `_micro` GIF the blog
+cards use on epochs 1-2, none on epoch 0 and WML.
 
 **Forms on old browsers**: pages for epoch 0/1 and WML go out in ISO-8859-1, so their forms
 come back in it; a query that isn't valid UTF-8 is read as Latin-1. A form's `action` isn't

@@ -216,7 +216,8 @@ static int check_entry(const char *link, const char *lang, const char *needle, s
             char *plain_title = plain_text(title ? title : link);
             r->title = plain_title ? plain_title : strdup(link);
             snprintf(r->date, sizeof(r->date), "%s", entry_section_for_type(e.type) ? e.header_date : "");
-            hit = r->link && r->type && r->title;
+            r->image_url = strdup(e.header_image_url ? e.header_image_url : "");
+            hit = r->link && r->type && r->title && r->image_url;
         }
     }
     cms_entry_free(&e);
@@ -330,6 +331,7 @@ void cms_search_free(CmsSearchResult *results, size_t count) {
         free(results[i].link);
         free(results[i].type);
         free(results[i].title);
+        free(results[i].image_url);
         free(results[i].before);
         free(results[i].match);
         free(results[i].after);

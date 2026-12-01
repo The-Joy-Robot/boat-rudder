@@ -1051,6 +1051,17 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 .boat-rudder-search__results { list-style: none; margin: 0; padding: 0; }
 .boat-rudder-search-result {
   padding: 14px 0; border-bottom: 1px solid var(--br-color-table-border, #d6d6d8);
+  display: flex; gap: 14px; align-items: flex-start;
+}
+/* The entry's picture, left of the text (search/search-image_epoch3.html). */
+.boat-rudder-search-result__image {
+  flex-shrink: 0; width: 120px; height: 90px;
+  background-size: cover; background-position: center;
+  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+}
+.boat-rudder-search-result__body { min-width: 0; }
+@media (max-width: 599px) {
+  .boat-rudder-search-result__image { width: 80px; height: 60px; }
 }
 .boat-rudder-search-result__title { font-size: 1.15em; font-weight: bold; }
 .boat-rudder-search-result__meta {
@@ -1062,6 +1073,12 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
   background: none; font-weight: bold;
   color: var(--br-color-navbar-menu-active, #3800aa);
 }
+
+/* /content (content/content_epoch3.html): the search form, then the newest
+   news, blog posts and pages - each list in the search results' markup. */
+.boat-rudder-content__section { margin: 28px 0 0; }
+.boat-rudder-content__heading { margin: 0 0 4px; }
+.boat-rudder-content__all { display: block; text-align: right; font-weight: bold; margin-top: 8px; }
 
 /* Blog comments (comments/comments_epoch3.html): the approved comments under
    a blog entry and the form - name, email, comment, challenge image. */

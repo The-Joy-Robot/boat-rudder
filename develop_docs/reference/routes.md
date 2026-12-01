@@ -67,6 +67,7 @@ All public pages render in the visitor's epoch (−1…3) unless noted.
 | `/blog/<link>/comment` | `step`, `comment` | `comments_wap_form_page()` / `comments_wap_sent_page()` | WAP's comment form, a page of its own: step 1 (name, email, text), `?step=2` (challenge and Send), `?comment=sent\|pending` (the thanks after sending). Other epochs: `302 /blog/<link>#comments`. `404` when the entry takes no comments |
 | `/comments/verify` | `token` | `comments_verify_page()` | Epoch any. The email link: a *Confirm* button (`POST /comments/verify`), or "link expired" ([comments.md](comments.md)) |
 | `/search` | `q` | `search_page()` | Search form and the published blog entries and pages matching `q` ([rendering.md](rendering.md#search-search)) |
+| `/content` | | `content_page()` | A search form (submits to `/search`) and the newest 5 news, blog posts and pages, one list under the other ([rendering.md](rendering.md#content-content)) |
 | `/language` | `return` | `language_page()` | Language picker page |
 | `/language/set` | `code`, `return` | inline | `302` to `return` (sanitized, absolute URL) with `Set-Cookie: lang=<code>; Max-Age=31536000` when `code` is a configured language |
 | `/theme` | `return` | `theme_page()` | Theme picker page. Templates exist for epochs 1-3 only; others get `500` |

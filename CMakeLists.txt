@@ -99,6 +99,7 @@ set(SOURCES
     src/modules/mainbanner/mainbanner.c
     src/modules/home_content/home_content.c
     src/modules/home_news/home_news.c
+    src/modules/content_page/content_page.c
     src/modules/blog_list/blog_list.c
     src/modules/category_menu/category_menu.c
     src/modules/entry_page/entry_page.c
