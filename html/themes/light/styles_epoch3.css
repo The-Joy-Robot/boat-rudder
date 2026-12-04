@@ -233,7 +233,7 @@ li {
 .boat-rudder-page-entry {
   width: 80%;
   max-width: 980px;
-  color: #1a1a1a;
+  color: var(--br-color-home-content-text, #1a1a1a);
   box-sizing: border-box;
   padding: 12px 24px;
   background-color: var(--br-color-page-content-background, #ddf3ff);
