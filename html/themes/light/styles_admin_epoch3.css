@@ -23,7 +23,7 @@
   --br-admin-surface-raised: var(--br-color-body-surface-raised, #ffffff);
   --br-admin-border:         var(--br-color-body-border, #d6d6d8);
   --br-admin-hover:          var(--br-color-body-border, #d6d6d8);
-  --br-admin-accent:         var(--br-color-navbar-menu-active, #3800aa);
+  --br-admin-accent:         var(--br-color-link-normal, #680072);
   --br-admin-on-accent:      var(--br-color-body-surface, #f4f4f6);
 
   --br-admin-success:        #087752;

@@ -1044,7 +1044,7 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 }
 .boat-rudder-search__btn {
   padding: 8px 18px; font: inherit; font-weight: bold; cursor: pointer;
-  color: #ffffff; background: var(--br-color-navbar-menu-active, #3800aa);
+  color: #ffffff; background: var(--br-color-link-normal, #680072);
   border: none; border-radius: 3px;
 }
 .boat-rudder-search__summary { color: #5f5f66; }
