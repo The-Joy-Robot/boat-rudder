@@ -2098,6 +2098,12 @@ body.boat-rudder-entry-editor-mode--dragging { cursor: grabbing !important; user
 .boat-rudder-entry-editor-block__preview:has(> .boat-rudder-entry-image--float-right) {
   padding-top: 0; padding-bottom: 0; min-height: 0;
 }
+/* A separator's rule is its margins: with no padding around it they merge
+   with the neighbouring blocks' as on the page, and it spans the text's
+   width (paragraphs have no side padding either). */
+.boat-rudder-entry-editor-block[data-type="separator"] .boat-rudder-entry-editor-block__preview {
+  padding: 0; min-height: 0;
+}
 
 /* Open: the block's form in place of its preview, outlined - no card of
    its own; its tools and actions are in the context bar. */

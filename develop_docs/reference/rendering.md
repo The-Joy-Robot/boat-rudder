@@ -573,6 +573,12 @@ epochs -1/0, whose templates keep it inside a comment. Note the theme segment is
 (`/themes/dark/...` in `render_social_networks()`), so this block type does not follow the
 request's theme.
 
+The icons shipped (`<icon>` values offered by the editor's Network picker): `youtube`,
+`instagram`, `linkedin`, `twitter`, `facebook`, `tiktok`, `github`, `twitch` and `website`
+(a globe under "www", for a personal or project site). A new one needs all three files -
+`<icon>.svg`, `<icon>.gif` (20x20) and `<icon>-s.gif` (16x16) - in every theme's
+`assets/social-networks/`, plus an `<option>` in `blocks/social-networks_epoch3.html`.
+
 Epoch 0 shows the raw URL as the link text rather than the display name (`the block's `%1$s`
 argument used twice, for `href` and the visible text) - since the requesting browser almost
 certainly cannot reach a modern HTTPS-only site like YouTube or Instagram anyway (no modern TLS

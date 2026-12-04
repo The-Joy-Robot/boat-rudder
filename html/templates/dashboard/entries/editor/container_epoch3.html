@@ -3,7 +3,7 @@
   <!-- Fixed top bar -->
   <div class="boat-rudder-entry-editor__topbar">
     <div class="boat-rudder-entry-editor__topbar-left">
-      <a href="/dashboard" class="boat-rudder-entry-editor__back boat-rudder-btn boat-rudder-btn--ghost boat-rudder-btn--sm" title="Dashboard">&#8592;<span class="boat-rudder-entry-editor-context__label"> Dashboard</span></a>
+      <a href="/dashboard" class="boat-rudder-entry-editor__back boat-rudder-btn boat-rudder-btn--ghost boat-rudder-btn--sm" title="Dashboard">&lt;&lt;<span class="boat-rudder-entry-editor-context__label"> Dashboard</span></a>
       <button class="boat-rudder-entry-editor__preview-btn boat-rudder-btn boat-rudder-btn--sm" onclick="openBlogPreview()" title="View post">&#128065;<span class="boat-rudder-entry-editor-context__label"> View post</span></button>
     </div>
     <div class="boat-rudder-entry-editor__topbar-center">
@@ -575,7 +575,11 @@
         preview.innerHTML = '<span class="boat-rudder-empty">Empty gallery</span>';
       }
     } else if (type === 'separator') {
-      preview.innerHTML = '<hr style="border:none;border-top:2px solid #555;margin:8px 0;">';
+      // The published rule (elements/separator/separator_epoch3.html), so the
+      // theme's stylesheet colors it: the variant class only for an
+      // extra_data render_separator() would accept ([a-z0-9-]).
+      preview.innerHTML = '<hr class="boat-rudder-separator' +
+        (/^[a-z0-9-]+$/.test(extra) ? ' boat-rudder-separator--' + extra : '') + '">';
     } else if (type === 'link') {
       preview.innerHTML = extra
         ? '<a href="#" class="boat-rudder-entry-editor-preview__link">' + escapeHtml(text || extra) + '</a>'
@@ -656,9 +660,15 @@
         if (!preview.firstElementChild) preview.innerHTML = '<span class="boat-rudder-empty">' + relatedEmpty + '</span>';
       }, { lang: currentLang, entry_id: entryId, categories: relatedCats });
     } else if (type === 'social-networks') {
-      if (extra) {
-        var parts = extra.split('|');
-        preview.innerHTML = '<div class="boat-rudder-entry-editor-preview__social">' + escapeHtml(parts[0]) + (parts[1] ? ': ' + escapeHtml(parts[1]) : '') + '</div>';
+      // The published icon link (elements/social-networks), drawn by the
+      // server; this copy of the same markup only until it arrives.
+      var sParts = extra.split('|');
+      if (extra && sParts[1]) {
+        var sName = text.trim() || sParts[0];
+        fetchServerPreview(blockEl, preview, 'social-networks', text, extra,
+          '<a class="boat-rudder-social-network" href="#"><img src="/themes/dark/assets/social-networks/' +
+          encodeURIComponent(sParts[0]) + '.svg" alt="' + escapeHtml(sName) + '" width="24" height="24">' +
+          escapeHtml(sName) + '</a>');
       } else {
         preview.innerHTML = '<span class="boat-rudder-empty">No social link</span>';
       }
@@ -685,6 +695,7 @@
       '.boat-rudder-entry-editor-block__preview .boat-rudder-entry-image img,' +
       '.boat-rudder-entry-editor-block__preview .boat-rudder-gallery-item,' +
       '.boat-rudder-entry-editor-block__preview .boat-rudder-related-posts a,' +
+      '.boat-rudder-entry-editor-block__preview a.boat-rudder-social-network,' +
       '.boat-rudder-entry-editor-block__preview .boat-rudder-entry-index a');
     if (!hit) return;
     e.stopPropagation();
@@ -780,9 +791,9 @@
         '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Remove format" onmousedown="event.preventDefault();document.execCommand(\'removeFormat\')">&#10005;</button>' +
         '</div>' +
         '<div class="boat-rudder-entry-editor-toolbar">' +
-        '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Align left" onmousedown="event.preventDefault();document.execCommand(\'justifyLeft\')">&#8592;&#9644;</button>' +
+        '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Align left" onmousedown="event.preventDefault();document.execCommand(\'justifyLeft\')">&lt;&lt;&#9644;</button>' +
         '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Align center" onmousedown="event.preventDefault();document.execCommand(\'justifyCenter\')">&#9644;&#9644;</button>' +
-        '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Align right" onmousedown="event.preventDefault();document.execCommand(\'justifyRight\')">&#9644;&#8594;</button>' +
+        '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Align right" onmousedown="event.preventDefault();document.execCommand(\'justifyRight\')">&#9644;&gt;&gt;</button>' +
         '<span class="boat-rudder-entry-editor-toolbar__sep"></span>' +
         '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Bullet list" onmousedown="event.preventDefault();document.execCommand(\'insertUnorderedList\')">&#8226;</button>' +
         '<button class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Numbered list" onmousedown="event.preventDefault();document.execCommand(\'insertOrderedList\')">1.</button>' +
@@ -2534,7 +2545,7 @@
       var toolbar = document.createElement('div');
       toolbar.className = 'boat-rudder-entry-editor-toolbar';
       toolbar.innerHTML =
-        '<button type="button" class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Add row" onclick="event.stopPropagation();addTableRow(this)">+&#8594; Row</button>' +
+        '<button type="button" class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Add row" onclick="event.stopPropagation();addTableRow(this)">+&gt;&gt; Row</button>' +
         '<button type="button" class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Add column" onclick="event.stopPropagation();addTableCol(this)">+&#8595; Col</button>' +
         '<span class="boat-rudder-entry-editor-toolbar__sep"></span>' +
         '<button type="button" class="boat-rudder-entry-editor-toolbar__btn boat-rudder-btn boat-rudder-btn--sm" title="Delete last row" onclick="event.stopPropagation();delTableRow(this)">&#8722; Row</button>' +
@@ -2837,9 +2848,9 @@
         '<span class="boat-rudder-entry-editor-gallery__index">' + (i + 1) + '</span>' +
         '<div class="boat-rudder-entry-editor-gallery__actions">' +
           '<button type="button" class="' + iconBtn + '" data-gallery-action="earlier" title="Move earlier"' +
-            (i === 0 ? ' disabled' : '') + '>&#8592;</button>' +
+            (i === 0 ? ' disabled' : '') + '>&lt;&lt;</button>' +
           '<button type="button" class="' + iconBtn + '" data-gallery-action="later" title="Move later"' +
-            (i === urls.length - 1 ? ' disabled' : '') + '>&#8594;</button>' +
+            (i === urls.length - 1 ? ' disabled' : '') + '>&gt;&gt;</button>' +
           '<button type="button" class="' + iconBtn + ' boat-rudder-entry-editor-gallery__remove" data-gallery-action="remove"' +
             ' title="Remove from the gallery">&times;</button>' +
         '</div>';

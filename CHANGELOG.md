@@ -47,6 +47,17 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 - The entry *Type* sent by the editor is checked: anything but page, blog or news is stored as a
   page.
 
+### Entry editor
+
+**Added**
+- *Website* in the Social block's networks, with a globe-under-"www" icon (SVG, and GIFs for
+  epochs 1-2), for linking a personal or project site.
+
+**Changed**
+- A closed Social block shows the published icon link, and a separator the theme's color and
+  spacing, as the entry page draws them.
+- Arrow links and buttons read `>>` / `<<` instead of `→` / `←` (dashboard and public pages).
+
 ## v0.0.8
 
 ### List block

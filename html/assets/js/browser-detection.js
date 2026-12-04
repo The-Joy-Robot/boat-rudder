@@ -145,7 +145,7 @@
       var outline = rule.contains.map(showToken).join(' | ');
       if (rule.excludes.length) outline += '  not ' + rule.excludes.map(showToken).join(' | ');
       var tiers = rule.tiers.slice().map(function (t) {
-        return t.from + ' → ' + epochLabel(t.epoch, t.dashboard);
+        return t.from + ' >> ' + epochLabel(t.epoch, t.dashboard);
       });
       tiers.push((rule.tiers.length ? 'else ' : '') + epochLabel(rule.epoch, rule.dashboard));
       q('.boat-rudder-browsers__rule-outline', li).textContent = outline + '  ·  ' + tiers.join(', ');

@@ -206,12 +206,12 @@ left margin on hover (hidden under 600px).
   returns at once: typing (`onBlockInput()`) asks the server for nothing, and
   `deactivateBlock()` draws the preview once, when the block closes. Two strategies:
   - **Server-rendered** (`fetchServerPreview()`, see [Block preview](#block-preview)):
-    `image`, `gallery`, `table`, `list`, `youtube-embed`, `code-text`, `terminal` - the exact
-    epoch 3 markup a reader gets (highlighting, the terminal window, a list's bold labels, gallery "+N" tiles, themed
-    table rows, the real iframe, image size/float classes). A client-side approximation fills
+    `image`, `gallery`, `table`, `list`, `youtube-embed`, `code-text`, `terminal`,
+    `social-networks` - the exact epoch 3 markup a reader gets (highlighting, the terminal window, a list's bold labels, gallery "+N" tiles, themed
+    table rows, the real iframe, image size/float classes, the network's icon link; a click on that link selects the block instead of opening it). A client-side approximation fills
     the gap until the response arrives, or if it fails.
-  - **Client-side**: `byline`, `separator` (`<hr>`), `link`, `list` (`<ul>`/`<ol>` per line),
-    `social-networks`, `generic`.
+  - **Client-side**: `byline`, `separator` (the published `<hr class="boat-rudder-separator">`, so the theme colors it), `link`, `list` (`<ul>`/`<ol>` per line),
+    `generic`.
   - Each type renders a `<span class="boat-rudder-empty">` placeholder
     when its field is blank. Values are HTML-escaped for client-side previews; `generic`
     intentionally injects raw HTML, since that is what it stores.
