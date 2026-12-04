@@ -71,6 +71,16 @@
         <div class="boat-rudder-dashboard__color-row" data-epochs="2 3"><label>Categories hover <input type="color" name="blog-list-item-categories-hover" value="%s"></label></div>
         <div class="boat-rudder-dashboard__color-row" data-epochs="1 2 3"><label>Date <input type="color" name="blog-list-item-date" value="%s"></label></div>
       </fieldset>
+      <fieldset data-section="home-news">
+        <legend>Home news colors</legend>
+        <div class="boat-rudder-dashboard-color-alpha boat-rudder-dashboard__color-row" data-epochs="2 3">
+          <label>Background <input type="color" name="home-news-background" value="%s" class="boat-rudder-dashboard-color-alpha__color"></label>
+          <label>Opacity %% <input type="range" name="home-news-background-alpha" min="0" max="100" value="%s" class="boat-rudder-dashboard-color-alpha__range"></label>
+          <span class="boat-rudder-dashboard-color-alpha__preview"></span>
+        </div>
+        <div class="boat-rudder-dashboard__color-row" data-epochs="2 3"><label>Border <input type="color" name="home-news-border" value="%s"></label></div>
+        <p class="boat-rudder-customizer__hint" data-epochs="2">Epoch 2 has no opacity: 0 leaves the column without a color, so its background image (or the blog list's) shows.</p>
+      </fieldset>
       <fieldset>
         <legend>Table block</legend>
         <div class="boat-rudder-dashboard__color-row" data-epochs="2 3"><label>Header <input type="color" name="table-header" value="%s"></label></div>

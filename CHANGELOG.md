@@ -28,6 +28,9 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   and the blog, each row with the entry's picture on its left. Every epoch; add it to the menu
   from the menu admin.
 - Search results show each entry's picture on their left (epochs 1-3).
+- *Home news* in the theme customizer: the "Previous news" column's own background color (with
+  opacity), border color and background image, for epochs 2 and 3, like *Home blog*'s. Until a
+  theme saves them, the column keeps the blog cards' background and border it had.
 - An optional *Edition* line on news entries ("Issue #01 · November 16-30, 2026", per language),
   shown as the featured news' masthead, with a count of the summary's characters beside it.
 - A blog post that becomes news keeps its old address: `/blog/<link>` answers a permanent

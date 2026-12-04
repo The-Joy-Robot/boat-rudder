@@ -1355,7 +1355,8 @@ static void theme_css_editor_url(char *out, size_t out_size, const char *key, Th
 // theme for this request, which need not be the theme whose banner/footer/
 // logo editor is open - see theme-scoped-personalization-plan.md §4).
 // `component` is the editor's own name: "banner", "footer", "logo" or
-// "home-blog" (the home blog list's background image);
+// "home-blog" (the home blog list's background image) or "home-news" (the
+// home page's news column's);
 // `epoch_str` must be one of "-1".."3". Fills dir_out (>= 256 bytes) with
 // "./html/content/themes/<key>/<component>/epoch<epoch_str>" and returns 1,
 // or returns 0 (dir_out untouched) if any argument is invalid.
@@ -1364,7 +1365,8 @@ static int theme_assets_dir(const char *key, const char *component, const char *
     if (!theme_key_is_valid(key)) return 0;
     if (!component || !epoch_str) return 0;
     if (strcmp(component, "banner") != 0 && strcmp(component, "footer") != 0 &&
-        strcmp(component, "logo") != 0 && strcmp(component, "home-blog") != 0)
+        strcmp(component, "logo") != 0 && strcmp(component, "home-blog") != 0 &&
+        strcmp(component, "home-news") != 0)
         return 0;
 
     static const char *valid_epochs[] = {"-1", "0", "1", "2", "3"};
@@ -2885,6 +2887,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                         cms_get_theme_home_blog_background(id, e);
                                     data.home_blog_item_background[epoch_to_index(e)] =
                                         cms_get_theme_home_blog_item_background(id, e);
+                                    data.home_news_background[epoch_to_index(e)] =
+                                        cms_get_theme_home_news_background(id, e);
                                 }
                             }
                             data.home_blog_item_color_shown =
@@ -2903,6 +2907,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                 free(data.footer[i]);
                                 free(data.home_blog_background[i]);
                                 free(data.home_blog_item_background[i]);
+                                free(data.home_news_background[i]);
                             }
                             free(data.css_custom);
                             free(data.css_original);
@@ -5164,6 +5169,11 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                                 colors.blog_list_item_categories_hover, sizeof(colors.blog_list_item_categories_hover));
                         parse_urlencoded_field(req.body, req.body_length, "blog-list-item-date",
                                                 colors.blog_list_item_date, sizeof(colors.blog_list_item_date));
+                        parse_bg_color_field(req.body, req.body_length, "home-news-background",
+                                             "home-news-background-alpha",
+                                             colors.home_news_background, sizeof(colors.home_news_background));
+                        parse_urlencoded_field(req.body, req.body_length, "home-news-border",
+                                                colors.home_news_border, sizeof(colors.home_news_border));
                         parse_urlencoded_field(req.body, req.body_length, "table-header",
                                                 colors.table_header, sizeof(colors.table_header));
                         parse_urlencoded_field(req.body, req.body_length, "table-border",
@@ -5291,6 +5301,40 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                             cms_update_theme_home_blog_item_color_shown(id, target,
                                                                         strcmp(show_color, "1") == 0);
                         }
+                        char redirect_to[128];
+                        snprintf(redirect_to, sizeof(redirect_to),
+                                 "/dashboard/settings/themes/%s/customize", id);
+                        char *response = build_redirect_response(redirect_to, "", epoch);
+                        send_or_error(ctx, response, req.method, epoch);
+                    }
+                }
+            }
+
+        } else if (strcmp(req.method, "POST") == 0 &&
+                   match_theme_epoch_route(decoded_url, "home-news", id, sizeof(id),
+                                            theme_epoch_str, sizeof(theme_epoch_str))) {
+            // The home page's news column background image (epoch 2/3):
+            // "background", a bare filename the theme-assets widget uploaded
+            // to content/themes/<key>/home-news/epoch<N>/, "" for none.
+            // Sanitized like the home blog's, for the same reason.
+            int epoch = resolve_epoch(&req);
+
+            if (!dashboard_allowed(&req, epoch)) {
+                char *response = build_redirect_response("/dashboard", "", epoch);
+                send_or_error(ctx, response, req.method, epoch);
+            } else {
+                char user_id[USER_ID_HEX_BUF_SIZE];
+                if (require_admin_session(ctx, &req, epoch, user_id)) {
+                    char raw[256], file[256] = "";
+                    parse_urlencoded_field(req.body, req.body_length, "background", raw, sizeof(raw));
+                    int target = atoi(theme_epoch_str);
+
+                    if (!theme_key_is_valid(id) || (target != EPOCH_MIDDLE && target != EPOCH_MODERN)) {
+                        send_error_response(ctx, 404, "404 Not Found", epoch);
+                    } else if (raw[0] && !sanitize_asset_filename(raw, file, sizeof(file))) {
+                        send_simple(ctx, "400 Bad Request", "Invalid file name");
+                    } else {
+                        cms_update_theme_home_news_background(id, target, file);
                         char redirect_to[128];
                         snprintf(redirect_to, sizeof(redirect_to),
                                  "/dashboard/settings/themes/%s/customize", id);

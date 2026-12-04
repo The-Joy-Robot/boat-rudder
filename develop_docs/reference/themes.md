@@ -71,7 +71,7 @@ Paths are relative to the **working directory**, not the static root passed on t
 
 ### 4.1 The palette
 
-`CmsThemeColors` (`src/db/cms_themes.h`) holds **40 tokens**, one shared palette for every epoch
+`CmsThemeColors` (`src/db/cms_themes.h`) holds **42 tokens**, one shared palette for every epoch
 that has a notion of color (1, 2, 3). Stored under `themes.colors` with hyphenated names
 (`navbar-background`, …), which are also the admin form's field names and, prefixed with
 `--br-color-`, the epoch 3 CSS custom properties.
@@ -82,13 +82,14 @@ that has a notion of color (1, 2, 3). Stored under `themes.colors` with hyphenat
 | Page | `body-background`ᵅ, `body-background-epoch1`, `page-content-background`ᵅ, `home-content-background`ᵅ, `home-content-text` | `body-background-epoch1` is the one per-epoch exception: epoch 1's `<body bgcolor>`, normally one of the 16 VGA-safe colors so indexed-color displays don't dither it. `page-content-background` is the background of `.boat-rudder-page-content` (login, dashboard, error, language and theme pages) and `.boat-rudder-page-entry` (blog posts and pages), epoch 3 only, transparent by default |
 | Admin (in the panel's *Body* group) | `body-text`, `body-text-muted`, `body-surface`, `body-surface-raised`, `body-border` | Epoch 3 login and dashboard only: text, secondary text (labels, hints), panel and card background, field/popover/menu background, borders. Read by `styles_admin_epoch3.css` through its `--br-admin-*` tokens; the admin's accent is `navbar-menu-active`. See [§6.1](#61-admin-tokens-and-components) |
 | Blog list | `blog-list-item-background`ᵅ, `-border`, `-author`, `-categories`, `-categories-hover`, `-date` | Also used for bylines and category tags |
+| Home news | `home-news-background`ᵅ, `home-news-border` | The home page's "Previous news" column (digest layout), epochs 2/3: `--br-color-home-news-*` on epoch 3; on epoch 2 the column's framing table - `bgcolor` (left out when the background's opacity is 0, so what is behind the column shows) and `border="1" bordercolor`. A theme that never saved them reads its `blog-list-item-background` / `-border` (what the column used before) |
 | Footer | `footer-logo`, `footer-logo-background`ᵅ | Epoch 3 only |
 | Links | `link-normal`, `link-hover`, `link-visited`, `link-active` | In-content links, independent of the menu colors. `link-hover` applies to epochs 2/3 only |
 | Table block | `table-header`, `table-border`, `table-row-a`, `table-row-b` | Plain `#rrggbb` - epoch 2 uses them as `bgcolor` |
 | Code block | `code-background`, `code-text`, `code-keyword`, `code-string`, `code-comment`, `code-number`, `code-variable`, `code-tag`, `code-line-number` | Syntax highlighting palette ([code-highlighting.md](code-highlighting.md)). Defaults: CGA/Turbo C on navy |
 | Terminal block | `terminal-background`, `terminal-text` (commands), `terminal-prompt` (also the operators), `terminal-output`, `terminal-option`, `terminal-value`, `terminal-variable` | The terminal block's screen ([rendering.md](rendering.md#terminal-block)), epochs 1-3. Defaults: a DOS console - white commands, green prompt, gray output on black, CGA cyan options, yellow values, magenta variables |
 
-ᵅ The six `*-background` tokens accept `#rrggbbaa`. The admin form shows a color picker plus an
+ᵅ The seven `*-background` tokens accept `#rrggbbaa`. The admin form shows a color picker plus an
 opacity slider (`*-alpha` field, 0-100) joined by `cms_join_hex_alpha()`; alpha only has an
 effect on epoch 3 (CSS), since epoch 1/2 `bgcolor` attributes have no alpha.
 
@@ -120,6 +121,7 @@ the single-purpose pages below still exist and post to the same endpoints.
 | Home banner | `/dashboard/settings/themes/<key>/banner` | `themes.banner_html.<epoch>` (raw markup) | `mainbanner/mainbanner_epoch<N>.html` of that theme |
 | Footer | `…/<key>/footer` | `themes.footer_html.<epoch>` | `layout/footer_epoch<N>.html` |
 | Logo | `…/<key>/logo` | `themes.logo.<epoch>` (structured `CmsLogoConfig`) | legacy `themes.logo_html.<epoch>`, then `menu/menu-logo_epoch<N>.html` |
+| Home news background | customizer only | `themes.home_news_background.<epoch>` (epoch 2/3, a filename under `content/themes/<key>/home-news/epoch<N>/`) | the column's color alone |
 | Home blog backgrounds | customizer only | `themes.home_blog_background.<epoch>`, `themes.home_blog_item_background.<epoch>` (epoch 2/3, filenames), `themes.home_blog_item_color.epoch2` (`"0"` hides the item's `bgcolor`, so a transparent item image shows the list behind it) | the theme's own (CSS rule / `<table background>`); epoch 2 item color shown |
 
 Banner and footer are one code editor per epoch (−1…3) plus the epoch's uploaded images (§7).
@@ -165,6 +167,16 @@ own (`.boat-rudder-home-columns .boat-rudder-home-blog`, see
 [rendering.md](rendering.md#home-layouts-classic-and-digest)). Epoch 2's attribute is swapped - or added when the template has none -
 by `set_table_background()` in `blog_list.c`; the theme's template keeps its own default, so an
 updated template, or a theme without the setting, renders as shipped.
+
+### Home news background image
+
+The "Previous news" column of the home page's digest layout has its own image for epoch 2 and 3,
+in the customizer's **Home news** section next to its color: uploaded to
+`content/themes/<key>/home-news/epoch<N>/` (theme-assets component `home-news`) and saved by
+`POST /dashboard/settings/themes/<key>/home-news/<epoch>` (field `background`, `""` = none),
+sanitized like the home blog's. Epoch 3: `.boat-rudder-home-news-side{background-image:url(…)}`
+appended to the `{{THEME_COLORS}}` block (`splice_theme_colors()`); epoch 2: the column table's
+`background="…"` (`home_news.c`).
 
 ### Epoch 3 logo font
 

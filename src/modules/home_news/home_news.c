@@ -92,6 +92,28 @@ char *home_news_featured(int epoch, const EntrySection *section, const CmsBlogLi
     return result;
 }
 
+// Epoch 2's news column table: ` bgcolor="#rrggbb"` from the theme's Home
+// news color - none when its opacity is 0, so what is behind the column
+// shows - and ` background="..."` when the theme customizer set an image for
+// it (a filename the home-news POST route already sanitized). Malloc'd
+// (possibly ""); NULL on allocation failure.
+static char *side_background_attrs(const CmsThemeColors *colors) {
+    char rgb[8];
+    int alpha;
+    cms_split_hex_alpha(colors->home_news_background, rgb, &alpha);
+    char *attrs = alpha > 0 ? render_template(" bgcolor=\"%s\"", rgb) : strdup("");
+
+    char *file = cms_get_theme_home_news_background(request_theme(), EPOCH_MIDDLE);
+    if (attrs && file && file[0]) {
+        char *bg = render_template(" background=\"/content/themes/%s/home-news/epoch2/%s\"",
+                                   request_theme(), file);
+        attrs = bg ? str_append(attrs, bg) : (free(attrs), NULL);
+        free(bg);
+    }
+    free(file);
+    return attrs;
+}
+
 char *home_news_previous(int epoch, const EntrySection *section,
                          const CmsBlogListItem *items, size_t count) {
     if (count == 0) return strdup("");
@@ -101,11 +123,18 @@ char *home_news_previous(int epoch, const EntrySection *section,
     char *item_tpl = load_template("home-news/home-news-side-item_epoch%d.html", epoch);
     char *result = NULL;
     char *rows = NULL;
+    char *attrs = NULL;
     if (!side_tpl || !item_tpl) goto cleanup;
 
     CmsThemeColors colors = {0};
     int retro = (epoch == EPOCH_MIDDLE || epoch == EPOCH_EARLY);
     if (retro) cms_get_theme_colors(request_theme(), &colors);
+
+    // Netscape 4 paints a nested table with what is behind the outer one,
+    // not with its cell's color, so epoch 2 repeats the column's background
+    // on every table inside it: the inner one and each row's.
+    if (epoch == EPOCH_MIDDLE) attrs = side_background_attrs(&colors);
+    if (epoch == EPOCH_MIDDLE && !attrs) goto cleanup;
 
     rows = strdup("");
     for (size_t i = 0; rows && i < count; i++) {
@@ -127,7 +156,7 @@ char *home_news_previous(int epoch, const EntrySection *section,
                                       item->header_date, image);
             else if (epoch == EPOCH_MIDDLE)
                 row = render_template(item_tpl, link, item->header_title, categories,
-                                      item->header_date, image, colors.blog_list_item_date);
+                                      item->header_date, image, colors.blog_list_item_date, attrs);
             else if (epoch == EPOCH_EARLY)
                 row = render_template(item_tpl, link, item->header_title, categories,
                                       item->header_date, colors.blog_list_item_date);
@@ -142,13 +171,19 @@ char *home_news_previous(int epoch, const EntrySection *section,
     }
     if (!rows) goto cleanup;
 
-    result = retro ? render_template(side_tpl, rows, section->path, colors.home_content_text)
-                   : render_template(side_tpl, rows, section->path);
+    if (epoch == EPOCH_MIDDLE) {
+        result = render_template(side_tpl, rows, section->path, colors.home_content_text, attrs,
+                                 colors.home_news_border);
+    } else {
+        result = retro ? render_template(side_tpl, rows, section->path, colors.home_content_text)
+                       : render_template(side_tpl, rows, section->path);
+    }
 
 cleanup:
     free(side_tpl);
     free(item_tpl);
     free(rows);
+    free(attrs);
     return result;
 }
 

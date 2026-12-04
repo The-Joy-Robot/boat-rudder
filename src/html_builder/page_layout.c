@@ -225,6 +225,17 @@ static char *splice_theme_colors(char *html) {
         free(file);
     }
 
+    // The home page's "Previous news" column (digest layout), the same way.
+    char *news_file = cms_get_theme_home_news_background(request_theme(), EPOCH_MODERN);
+    if (font_css && news_file && news_file[0]) {
+        char *rule = render_template(
+            ".boat-rudder-home-news-side{background-image:url('/content/themes/%s/home-news/epoch3/%s');}",
+            request_theme(), news_file);
+        font_css = rule ? str_append(font_css, rule) : font_css;
+        free(rule);
+    }
+    free(news_file);
+
     char *style = render_template(
         "<style>:root{"
         "--br-color-navbar-background:%s;--br-color-navbar-menu-normal:%s;"
@@ -239,6 +250,7 @@ static char *splice_theme_colors(char *html) {
         "--br-color-blog-list-item-author:%s;--br-color-blog-list-item-categories:%s;"
         "--br-color-blog-list-item-categories-hover:%s;"
         "--br-color-blog-list-item-date:%s;"
+        "--br-color-home-news-background:%s;--br-color-home-news-border:%s;"
         "--br-color-footer-logo:%s;--br-color-footer-logo-background:%s;"
         "--br-color-link-normal:%s;--br-color-link-hover:%s;"
         "--br-color-link-visited:%s;--br-color-link-active:%s;"
@@ -266,6 +278,7 @@ static char *splice_theme_colors(char *html) {
         colors.blog_list_item_author, colors.blog_list_item_categories,
         colors.blog_list_item_categories_hover,
         colors.blog_list_item_date,
+        colors.home_news_background, colors.home_news_border,
         colors.footer_logo, colors.footer_logo_background,
         colors.link_normal, colors.link_hover, colors.link_visited, colors.link_active,
         colors.table_header, colors.table_border, colors.table_row_a, colors.table_row_b,

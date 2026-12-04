@@ -603,6 +603,7 @@ static char *colors_panel(int epoch, const ThemeEntry *theme) {
     BgColorForm page_bg       = split_bg(c->page_content_background);
     BgColorForm home_bg       = split_bg(c->home_content_background);
     BgColorForm blog_item_bg  = split_bg(c->blog_list_item_background);
+    BgColorForm news_bg       = split_bg(c->home_news_background);
     BgColorForm footer_bg     = split_bg(c->footer_logo_background);
 
     char *logo_font = cms_get_theme_logo_font(theme->key);
@@ -622,6 +623,7 @@ static char *colors_panel(int epoch, const ThemeEntry *theme) {
                              blog_item_bg.rgb, blog_item_bg.alpha, c->blog_list_item_border,
                              c->blog_list_item_author, c->blog_list_item_categories,
                              c->blog_list_item_categories_hover, c->blog_list_item_date,
+                             news_bg.rgb, news_bg.alpha, c->home_news_border,
                              c->table_header, c->table_border, c->table_row_a, c->table_row_b,
                              c->code_background, c->code_text, c->code_keyword,
                              c->code_string, c->code_comment, c->code_number,
@@ -679,6 +681,30 @@ static char *home_blog_panels(int epoch, const char *key, char *const background
     return panels;
 }
 
+// The home page's "Previous news" column background image panel for epoch 2
+// and 3 (settings-home-news-panel), like the home blog's list image. Returns
+// a malloc'd string, or NULL on a missing template / allocation failure.
+static char *home_news_panels(int epoch, const char *key, char *const backgrounds[EPOCH_COUNT]) {
+    char *panel_tpl = load_template("dashboard/settings/settings-home-news-panel_epoch%d.html", epoch);
+    if (!panel_tpl) return NULL;
+
+    static const int EPOCHS[] = { EPOCH_MIDDLE, EPOCH_MODERN };
+    char *panels = strdup("");
+    for (size_t ei = 0; panels && ei < sizeof(EPOCHS) / sizeof(EPOCHS[0]); ei++) {
+        int i = epoch_to_index(EPOCHS[ei]);
+        char epoch_str[4];
+        snprintf(epoch_str, sizeof(epoch_str), "%d", EPOCHS[ei]);
+        char *bg = html_encode_alloc(backgrounds[i] ? backgrounds[i] : "");
+        char *panel = bg ? render_template(panel_tpl, epoch_str, key, bg) : NULL;
+        free(bg);
+        panels = panel ? str_append(panels, panel) : (free(panels), NULL);
+        free(panel);
+    }
+
+    free(panel_tpl);
+    return panels;
+}
+
 char *site_settings_customize_page(int epoch, const ThemeCustomizeData *data) {
     const char *key = data->theme.key;
     char *page_tpl   = load_template("dashboard/settings/settings-customize_epoch%d.html", epoch);
@@ -694,6 +720,7 @@ char *site_settings_customize_page(int epoch, const ThemeCustomizeData *data) {
     char *blog    = home_blog_panels(epoch, key, data->home_blog_background,
                                      data->home_blog_item_background,
                                      data->home_blog_item_color_shown);
+    char *news    = home_news_panels(epoch, key, data->home_news_background);
     char *footer  = asset_panels(epoch, key, "footer", data->footer, ALL_ASSET_EPOCHS,
                                  ALL_ASSET_EPOCHS_COUNT);
     char *colors  = colors_panel(epoch, &data->theme);
@@ -701,9 +728,9 @@ char *site_settings_customize_page(int epoch, const ThemeCustomizeData *data) {
     char *original = html_encode_alloc(data->css_original ? data->css_original : "");
 
     char *result = NULL;
-    if (page_tpl && status && logo && banner && blog && footer && colors && custom && original)
+    if (page_tpl && status && logo && banner && blog && news && footer && colors && custom && original)
         result = render_template(page_tpl, key, status, logo, banner, blog, footer, colors,
-                                 custom, original);
+                                 custom, original, news);
 
     free(page_tpl);
     free(active_tpl);
@@ -711,6 +738,7 @@ char *site_settings_customize_page(int epoch, const ThemeCustomizeData *data) {
     free(logo);
     free(banner);
     free(blog);
+    free(news);
     free(footer);
     free(colors);
     free(custom);

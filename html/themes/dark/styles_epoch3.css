@@ -1310,8 +1310,13 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 .boat-rudder-home-news-side {
   margin-top: 20px;
   padding: 14px 16px;
-  background-color: var(--br-color-blog-list-item-background, #ffffff);
-  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
+  /* Its own color (Home news in the theme customizer), and an image when
+     one is set (page_layout.c appends the background-image rule). */
+  background-color: var(--br-color-home-news-background, var(--br-color-blog-list-item-background, #ffffff));
+  background-position: center top;
+  background-size: 100% auto;
+  background-repeat: repeat-y;
+  border: 1px solid var(--br-color-home-news-border, var(--br-color-blog-list-item-border, #0009ac));
   border-top-width: 4px;
 }
 
