@@ -1148,7 +1148,7 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
   width: 92%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 24px 20px 8px;
+  padding: 38px 20px;
   box-sizing: border-box;
 }
 
@@ -1308,7 +1308,7 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 }
 
 .boat-rudder-home-news-side {
-  margin-top: 20px;
+  margin: 30px 0;
   padding: 14px 16px;
   /* Its own color (Home news in the theme customizer), and an image when
      one is set (page_layout.c appends the background-image rule). */
@@ -1322,8 +1322,8 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
 
 .boat-rudder-home-news-side__title {
   font-size: 22px;
-  margin: 0 0 4px;
-  padding: 0 0 8px;
+  margin: 12px 0 4px;
+  padding: 0 0 20px;
 }
 
 .boat-rudder-home-news-side__list {
@@ -1372,7 +1372,7 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
   display: block;
   text-align: right;
   font-weight: bold;
-  padding-top: 10px;
+  padding-top: 14px;
 }
 
 @media (max-width: 900px) {
