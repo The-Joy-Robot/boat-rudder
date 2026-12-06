@@ -964,7 +964,7 @@ cms_get_blog_entries(lang, "news", 0, 1 + HOME_DIGEST_NEWS_SIDE_LIMIT)  ── 5
   │
   ├─ [0]    home_news_featured()   home-news/home-news-featured_epoch<N>.html
   │           masthead: {{SITE_NAME}} · header.edition (or "News") · date
-  │           title, the whole summary (text_excerpt() caps it at 600 bytes; 120 on WML),
+  │           title, the whole summary (text_excerpt() caps it at 900 bytes; 120 on WML),
   │           categories, "Continue reading", the cover (home-news-featured-image_epoch<N>.html)
   │
   ├─ home_content_page()           the "/" page entry, under the featured news ("" when the

@@ -12,9 +12,10 @@
 #include <string.h>
 
 // The featured summary is shown whole: this only stops a runaway one from
-// pushing the blog off the first screens. WML cards are read on a tiny
+// pushing the blog off the first screens. 900 bytes fill the two text
+// columns beside the square cover on epoch 3. WML cards are read on a tiny
 // screen, so there it is a teaser.
-#define FEATURED_SUMMARY_MAX     600
+#define FEATURED_SUMMARY_MAX     900
 #define FEATURED_SUMMARY_MAX_WML 120
 
 // A WML deck stays short: the phone pages through it on a few lines.

@@ -18,7 +18,7 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 - *News* in the entry editor's *Type* (Administradores; Autores still write blog posts).
 - A second home page layout, *Featured news* (*Settings → Home page → Layout*), for a site that
   publishes its news as a periodic digest: the newest news entry - a masthead line, its title,
-  the whole summary, categories and cover - where the home content starts, the home content under
+  the whole summary (up to 900 bytes), categories and cover - where the home content starts, the home content under
   it, then the latest four blog posts beside a column with the four news before it. Side by side
   on epoch 3 (one column under 900px) and epoch 2 (tables); one under the other on epochs 1, 0 and
   WAP, in the same order. It falls back to the classic layout while no news is published or the
