@@ -58,6 +58,14 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   spacing, as the entry page draws them.
 - Arrow links and buttons read `>>` / `<<` instead of `→` / `←` (dashboard and public pages).
 
+### Media library
+
+**Fixed**
+- An Administrador editing another author's entry can upload images from the media picker while
+  it shows that author's directory: the upload used to be refused (`403`). The file goes to that
+  author's folder and the image is theirs, like the rest of the directory; an Autor still uploads
+  only into their own directories.
+
 ## v0.0.8
 
 ### List block

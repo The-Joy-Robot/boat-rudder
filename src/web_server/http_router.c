@@ -5936,7 +5936,8 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 send_simple(ctx, "403 Forbidden", "Forbidden");
             } else {
                 char user_id[USER_ID_HEX_BUF_SIZE];
-                if (require_dashboard_session(ctx, &req, epoch, user_id)) {
+                char role[USER_ROLE_BUF_SIZE];
+                if (require_dashboard_session_role(ctx, &req, epoch, user_id, role, sizeof(role))) {
                     const char *ct = get_header_value(&req, "Content-Type");
                     MultipartResult *mp = parse_multipart(req.body, req.body_length, ct);
 
@@ -5960,10 +5961,18 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                         // No directory selected (or the id no longer exists): fall
                         // back to this author's "default" directory rather than
-                        // rejecting the upload. A directory of another author is
-                        // refused: uploads always land in the caller's own tree.
+                        // rejecting the upload. A directory of another author:
+                        // media_can_manage() - an Administrador may upload into it
+                        // (the file lands in that author's tree and the item is
+                        // theirs, like the rest of the directory), an Autor not.
                         CmsMediaDirectory dir;
                         int dir_found = cms_get_media_directory_by_id(dir_id_buf, &dir);
+                        int foreign_dir = dir_found && strcmp(dir.author_id, user_id) != 0;
+                        char owner_username[64] = {0};
+                        if (foreign_dir && media_can_manage(role, user_id, dir.author_id))
+                            cms_get_username_by_id(dir.author_id, owner_username, sizeof(owner_username));
+                        else
+                            snprintf(owner_username, sizeof(owner_username), "%s", username);
 
                         // The content decides the format; the name only follows it.
                         const char *image_ext = file_part
@@ -5989,11 +5998,11 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         } else if (!media_name_with_extension(sanitized, sizeof(sanitized), image_ext) ||
                                    !media_file_name_valid(sanitized)) {
                             send_simple(ctx, "400 Bad Request", "Invalid file name");
-                        } else if (!media_username_valid(username)) {
-                            LOG_WARN("media upload: unusable username '%s' for user %s", username, user_id);
-                            send_simple(ctx, "400 Bad Request", "Your account name cannot be used as a media directory");
-                        } else if (dir_found && strcmp(dir.author_id, user_id) != 0) {
+                        } else if (foreign_dir && !media_can_manage(role, user_id, dir.author_id)) {
                             send_simple(ctx, "403 Forbidden", "You can only upload into your own directories");
+                        } else if (!media_username_valid(owner_username)) {
+                            LOG_WARN("media upload: unusable username '%s' for the directory owner", owner_username);
+                            send_simple(ctx, "400 Bad Request", "The account name cannot be used as a media directory");
                         } else if (!dir_found &&
                                    resolve_or_create_default_media_directory(user_id, username, &dir) != 0) {
                             send_simple(ctx, "500 Internal Server Error", "Could not resolve upload directory");
@@ -6004,7 +6013,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                             // Create dir on disk
                             char dirpath[512];
-                            snprintf(dirpath, sizeof(dirpath), "./html/content/posts/%s/%s", username, dir.name);
+                            snprintf(dirpath, sizeof(dirpath), "./html/content/posts/%s/%s", owner_username, dir.name);
                             mkdir(dirpath, 0775);
 
                             if (!media_unique_name(dirpath, sanitized, sizeof(sanitized))) {
@@ -6082,7 +6091,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                     }
 
                                     char media_id[25];
-                                    cms_insert_media(db_name, user_id, dir_id_buf, media_id);
+                                    cms_insert_media(db_name, foreign_dir ? dir.author_id : user_id, dir_id_buf, media_id);
 
                                     // dir_id rides along so the picker can select/reveal
                                     // the "default" directory when none was chosen up front.
