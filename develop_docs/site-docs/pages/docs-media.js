@@ -1,0 +1,84 @@
+// User guide - Media library and galleries.
+// Sources: develop_docs/reference/media-admin.md
+
+docPage({ link: "docs-media", blocks: [
+
+    p(
+        "Every picture the site shows lives in the <strong>media library</strong>: <em>Content &gt; Media library</em>. The editor opens the same library when you pick a picture for a block or a cover.",
+        "Todas las imágenes que muestra el sitio viven en la <strong>biblioteca de medios</strong>: <em>Content &gt; Media library</em>. El editor abre la misma biblioteca cuando eliges una imagen para un bloque o una portada."),
+    shot("guide-media-library",
+        "The media library. 1: your folders. 2: drop pictures here, or browse your computer. 3: actions on the selected pictures. 4: the pictures of the open folder.",
+        "La biblioteca de medios. 1: tus carpetas. 2: suelta imágenes aquí, o búscalas en tu computadora. 3: acciones sobre las imágenes elegidas. 4: las imágenes de la carpeta abierta."),
+
+    h2("Folders", "Carpetas"),
+    ul([
+        "+ New: creates a folder. Names use letters, numbers, dashes and underscores, 3 to 60 characters.",
+        "Rename: renames the selected folder.",
+        "Delete: deletes the selected folder - only once it is empty.",
+        "Who sees what: an Author sees and manages only their own folders; an Administrator sees everyone's, marked with their owner.",
+    ], [
+        "+ New: crea una carpeta. Los nombres usan letras, números, guiones y guiones bajos, de 3 a 60 caracteres.",
+        "Rename: cambia el nombre de la carpeta elegida.",
+        "Delete: borra la carpeta elegida, solo si está vacía.",
+        "Quién ve qué: un Autor ve y administra solo sus carpetas; un Administrador ve las de todos, marcadas con su dueño.",
+    ]),
+
+    h2("Uploading", "Subir imágenes"),
+    ol([
+        "Open the folder the pictures belong in.",
+        "Drag the files onto the drop area, or click <em>browse from your computer</em>. Several at once is fine; each shows its own progress.",
+        "Wait for them to appear in the grid: Boat Rudder prepares each one before showing it.",
+    ], [
+        "Abre la carpeta donde van las imágenes.",
+        "Arrastra los archivos al área de carga, o haz clic en <em>browse from your computer</em>. Puedes subir varios a la vez; cada uno muestra su progreso.",
+        "Espera a que aparezcan en la cuadrícula: Boat Rudder prepara cada una antes de mostrarla.",
+    ]),
+    p(
+        "JPEG, PNG, GIF and WebP pictures are accepted. Upload them at their normal size: from each one Boat Rudder makes the five versions the site needs, and discards the original.",
+        "Se aceptan imágenes JPEG, PNG, GIF y WebP. Súbelas en su tamaño normal: de cada una, Boat Rudder genera las cinco versiones que necesita el sitio y descarta el original."),
+    table([
+        ["Version", "Size", "Used by"],
+        ["full", "the original", "The large view, when a reader opens a picture"],
+        ["half", "up to 1024 px", "Entries on modern browsers and Netscape 4"],
+        ["small", "up to 300 px", "Thumbnails, listings, the library itself"],
+        ["medium", "up to 600 px, GIF", "Browsers of the late nineties"],
+        ["micro", "up to 180 px, GIF", "NCSA Mosaic and the first browsers"],
+    ], [
+        ["Versión", "Tamaño", "La usa"],
+        ["full", "el original", "La vista grande, cuando un lector abre una imagen"],
+        ["half", "hasta 1024 px", "Las entradas en navegadores modernos y en Netscape 4"],
+        ["small", "hasta 300 px", "Las miniaturas, los listados y la propia biblioteca"],
+        ["medium", "hasta 600 px, GIF", "Los navegadores de fines de los noventa"],
+        ["micro", "hasta 180 px, GIF", "NCSA Mosaic y los primeros navegadores"],
+    ]),
+    note(
+        "Photos are stored as JPEG; drawings and screenshots with few colors, as GIF. You never pick a version: each page asks for the one its reader's browser can show.",
+        "Las fotos se guardan como JPEG; los dibujos y capturas con pocos colores, como GIF. Nunca eliges una versión: cada página pide la que puede mostrar el navegador de su lector."),
+
+    h2("Working with the pictures", "Trabajar con las imágenes"),
+    p("Check one or more pictures, then:", "Marca una o más imágenes y después:"),
+    ul([
+        "Copy URL: copies their addresses, to paste a picture into a theme's banner or footer.",
+        "Move to...: moves them to another folder. Entries that use them keep working only if you update them, so move pictures before using them.",
+        "Delete selected: deletes them and all their versions, after asking. An entry that used one shows nothing in its place.",
+    ], [
+        "Copy URL: copia sus direcciones, para pegar una imagen en el banner o el pie de un tema.",
+        "Move to...: las mueve a otra carpeta. Las entradas que las usan siguen funcionando solo si las actualizas, así que mueve las imágenes antes de usarlas.",
+        "Delete selected: las borra con todas sus versiones, previa confirmación. Una entrada que usaba una no muestra nada en su lugar.",
+    ]),
+
+    h2("Galleries", "Galerías"),
+    p(
+        "A gallery is a block of several pictures in an entry. In the editor, insert a Gallery block and press <strong>+ Add photos</strong>: the library opens; check the pictures and confirm. They are added after the ones the gallery already has. Then:",
+        "Una galería es un bloque de varias imágenes en una entrada. En el editor, inserta un bloque Gallery y presiona <strong>+ Add photos</strong>: se abre la biblioteca; marca las imágenes y confirma. Se agregan después de las que ya tiene la galería. Después:"),
+    ul([
+        "Reorder: drag a tile, or use its arrows (they also work on touch screens and from the keyboard).",
+        "Remove: the x on a tile takes the picture out of the gallery; it stays in the library.",
+    ], [
+        "Ordenar: arrastra un mosaico, o usa sus flechas (que también funcionan en pantallas táctiles y desde el teclado).",
+        "Quitar: la x de un mosaico saca la imagen de la galería; la imagen sigue en la biblioteca.",
+    ]),
+    p(
+        "On the site, a modern browser shows the gallery as a grid that opens each picture large. Every gallery also has a page of its own, at /gallery/..., which older browsers get: one picture at a time with previous and next. Text browsers and WAP phones get a QR code to open it on a phone. The " + a("/page/docs-block-types", "block types page") + " has a live gallery.",
+        "En el sitio, un navegador moderno muestra la galería como una cuadrícula que abre cada imagen en grande. Cada galería tiene además su propia página, en /gallery/..., que reciben los navegadores más viejos: una imagen por vez, con anterior y siguiente. Los navegadores de texto y los teléfonos WAP reciben un código QR para abrirla en el teléfono. La " + a("/page/docs-block-types", "página de tipos de bloque") + " tiene una galería en vivo."),
+]});

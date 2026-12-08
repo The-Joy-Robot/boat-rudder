@@ -146,7 +146,7 @@ epoch 3 browser below that floor sees "needs a more recent browser" on `/login` 
 | `/dashboard/api/entries/<id>/...` | `POST` | The editor's five AJAX endpoints (`meta`, `header`, `content`, `blocks`, `blocks/<block_id>/delete`). All share the same gate: `require_dashboard_session_role()`, `404 {"ok":false,"error":"not found"}` if `<id>` doesn't resolve, `403 {"ok":false,"error":"forbidden"}` if `!can_edit_entry()`. Payloads and responses in [entry-editor.md](entry-editor.md). |
 | `/dashboard/api/block-preview` | `POST` | `require_dashboard_session()` - any role. Renders one block as epoch 3 would, for the editor ([entry-editor.md](entry-editor.md#block-preview)). |
 | `/dashboard/media`, `/dashboard/api/media/...` | `GET`/`POST` | `require_dashboard_session_role()` - any role; reads scoped by `media_scope()` (an `author` sees only their own directories/images, an `admin` or `viewer` everyone's), writes by `media_can_manage()` (an `author` only touches their own). See [media-admin.md](media-admin.md). |
-| `/dashboard/settings`, `/dashboard/settings/themes*`, `/dashboard/settings/preview`, `/dashboard/settings/fonts*`, `/dashboard/settings/browsers*`, `/dashboard/settings/updates*`, `/dashboard/api/theme-assets/*`, `/dashboard/api/browsers*` | `GET`/`POST` | **`EPOCH_MODERN` only**, `require_admin_session()`. Site name, themes (activate, colors, banner, footer, logo, CSS), epoch preview, font library. See [themes.md](themes.md), [fonts.md](fonts.md) and the full list in [routes.md](routes.md#settings-themes-fonts-preview). |
+| `/dashboard/settings`, `/dashboard/settings/themes*`, `/dashboard/settings/preview`, `/dashboard/settings/fonts*`, `/dashboard/settings/browsers*`, `/dashboard/settings/updates*`, `/dashboard/settings/extensions*`, `/dashboard/api/theme-assets/*`, `/dashboard/api/browsers*` | `GET`/`POST` | **`EPOCH_MODERN` only**, `require_admin_session()`. Site name, themes (activate, colors, banner, footer, logo, CSS), epoch preview, font library. See [themes.md](themes.md), [fonts.md](fonts.md) and the full list in [routes.md](routes.md#settings-themes-fonts-preview). |
 | `/dashboard/analytics` | `GET` | **`EPOCH_MODERN` only**, `require_admin_session()`. Visit report by period. See [analytics.md](analytics.md#the-report). |
 | `/dashboard/users` | `GET` | **`EPOCH_MODERN` only** (other epochs `302 /dashboard`). `require_admin_session()`. Renders `users_admin_list(epoch, NULL)`: every `users` document sorted by email, with its username and role label ("Administrator"/"Author"/"Viewer" - a missing `role` field reads as `"admin"`/"Administrator"). |
 | `/dashboard/users/new` | `GET` | Same guards. Renders `users_admin_form(epoch, "", "", "", "", "author", NULL)`. |
@@ -509,8 +509,10 @@ A media library for uploading and managing images used in entries. Requires a da
   `POST`s (`is_read_only_post()`) - for a `viewer` session (`send_read_only_refusal()`); else
   returns `1` with `user_id_out` filled.
 - `require_dashboard_session_role(ctx, req, epoch, user_id_out, role_out, role_size)`:
-  `require_dashboard_session()` + `cms_get_user_role()`; `role_out` is `"admin"`, `"author"` or `"viewer"`
-  (a missing `role` field, or a lookup error, defaults to `"admin"`). Used by
+  the same checks as `require_dashboard_session()`, handing back the role `cms_get_user_role()` read:
+  `"admin"`, `"author"`, `"viewer"` or `"moderator"` (a `"commenter"` never gets this far). A user
+  document without a `role` field reads as `"admin"`; a user that can't be read (deleted, lookup
+  error) opens nothing - the session is treated as gone (`302 /login`, API `401`). Used by
   `/dashboard/entries/new` and the entry editor routes.
 - `require_admin_session(ctx, req, epoch, user_id_out)`: `require_dashboard_session_role()` +
   `302 /dashboard` (returning `0`) unless `role` is `"admin"` or `"viewer"`
@@ -563,8 +565,9 @@ Admin-only, epoch 3. Summary - the reference is [themes.md](themes.md):
 | `/dashboard/settings/browsers` | Browser detection: the ordered rules that pick each browser's epoch and its dashboard access (contains / excludes tokens, the version token, tiers), the fallback epoch, a *Try a User-Agent* box, and test cases that re-run on every edit and show what would change, and a *Stylesheet check* of every theme's public and admin sheet against the rules being edited. *Save* is refused if the saving browser would lose the dashboard; *Restore factory rules* | `browser_detection` |
 | `/dashboard/settings/fonts` | Uploaded font library ([fonts.md](fonts.md)) | `fonts`, `html/assets/fonts/` |
 | `/dashboard/settings/updates` | The installed version; the result of the last check - up to date, why GitHub couldn't be reached, or a newer signed release with *Update to X* (the admin's password again) and the console command as an alternative - and *Check now*; the last run, live while it runs (stages, message, log - `updates.js` polls it across the restart) and its result after; *Roll back to X* (password again) while the running version came from an update that can be undone; every release of `update_repo` newest first, with its badges (*Installed*, *New*, *Pre-release*, *No signed package*) and its notes rendered from Markdown (`utils/markdown_lite.c`). The list is kept in memory and fetched again when over an hour old, under GitHub's 60 requests/hour unauthenticated limit. Installing and rolling back run `boat-rudder-update run-request` as a transient systemd unit, never inside the server ([scripts.md](scripts.md#scriptsboat-rudder-update)); only an install made by `install.sh` offers them | `.boat-rudder/request.json`, `progress.json`, `last-run.log` |
+| `/dashboard/settings/extensions` | Every extension found under `extensions/`: name, version, state (*Disabled*, *Starting*, *Running*, *Failed*, *Can't be used* with the reason) and *Enable* / *Disable* ([extensions.md](extensions.md)) | `extensions`, `extensions/*/extension.conf` |
 
-Modules: `src/modules/site_settings_admin/`, `src/modules/fonts_admin/`, `src/modules/updates_admin/`; templates under
+Modules: `src/modules/site_settings_admin/`, `src/modules/fonts_admin/`, `src/modules/updates_admin/`, `src/modules/browser_detection_admin/`, `src/modules/extensions_admin/`; templates under
 `html/templates/dashboard/settings/` and `…/fonts/`.
 
 ## Comments (`/dashboard/comments`)

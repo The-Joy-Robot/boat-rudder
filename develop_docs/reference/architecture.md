@@ -97,11 +97,16 @@ boat-rudder/
 │   │   ├── menu/menu.c/h                # Nav menu (logo, items, language, theme, user; WML compact)
 │   │   ├── mainbanner/mainbanner.c/h    # Home banner per epoch (theme DB override or file)
 │   │   ├── home_content/home_content.c/h# Home page body content per epoch
+│   │   ├── home_news/home_news.c/h      # Home "Featured news" layout: featured entry + previous news
 │   │   ├── blog_list/blog_list.c/h      # Home section, /blog and category listing, one component
 │   │   ├── category_menu/category_menu.c/h # Category sub-menu bar (blog pages; WML compact)
 │   │   ├── entry_page/entry_page.c/h    # Public CMS entry renderer + entry_page_render_block()
+│   │   ├── related_posts/               # related-posts block: one or two blog entries as cards
+│   │   ├── entry_index/                 # entry-index block: chosen entries as a list
 │   │   ├── language_page/               # /language page + language_sanitize_return()
 │   │   ├── theme_page/                  # /theme page (epoch 1-3 theme picker)
+│   │   ├── site_page/                   # / site chooser for Host-less browsers (site_directory)
+│   │   ├── content_page/                # /content: search form + newest news, posts, pages
 │   │   ├── entry_editor/                # AJAX entry editor (dashboard, EPOCH_MODERN only)
 │   │   │   ├── entry_editor.c/h         # Page renderer (settings panel + context bar + blocks)
 │   │   │   └── entry_editor_blocks.c/h  # Per-block editor form renderer
@@ -114,6 +119,8 @@ boat-rudder/
 │   │   ├── site_settings_admin/         # /dashboard/settings: name, themes, banner/footer/logo,
 │   │   │                                # CSS, preview (see themes.md)
 │   │   ├── fonts_admin/                 # /dashboard/settings/fonts (see fonts.md)
+│   │   ├── browser_detection_admin/     # /dashboard/settings/browsers: rules + test cases (epochs.md)
+│   │   ├── extensions_admin/            # /dashboard/settings/extensions: list, enable/disable
 │   │   ├── updates_admin/               # /dashboard/settings/updates: version, releases, notes,
 │   │   │                                # install / roll back through boat-rudder-update
 │   │   ├── analytics/                   # analytics.c (visit tracking), geoip.c (optional GeoLite2)
@@ -129,6 +136,9 @@ boat-rudder/
 │   │   ├── auth.c/h                     # Email/password verification (Argon2id via libsodium)
 │   │   ├── cms_comments.c/h             # commenters, comments, tokens, single-use challenges
 │   │   ├── cms_search.c/h               # /search query
+│   │   ├── cms_category_ranking.c/h     # Category bar order per section, from recent visits (thread)
+│   │   ├── cms_browser_detection.c/h    # browser_detection document: rules + test cases
+│   │   ├── browser_detection_bson.c/h   # BSON <-> rules, no connection (unit-testable)
 │   │   ├── session_manager.c/h          # Session tokens, cookies, sessions collection
 │   │   ├── bson_lang.c/h                # map<lang,string> resolution, Eng/Esp -> en/es
 │   │   ├── cms_entries.c/h              # Public entry reads (blog list, entry by link, drafts)
@@ -161,6 +171,12 @@ boat-rudder/
 │       ├── request_charset.c/h          # Per-request "real browser needs Latin-1" (Cello, Line Mode, HTTP/0.9)
 │       ├── request_code_lines.c/h       # Per-request ?code_lines=off
 │       ├── request_wml.c/h              # Per-request WML target + ?wml_pages=all
+│       ├── request_site.c/h             # Per-request ?site= key for links (multi-site front)
+│       ├── entry_section.c/h            # The dated sections: blog (/blog) and news (/news)
+│       ├── related_ids.c/h              # extra_data id lists of related-posts / entry-index
+│       ├── text_excerpt.c/h             # Byte-bounded excerpt of a summary (WML, featured news)
+│       ├── terminal_session.c/h         # terminal block: prompts, commands, output, token colors
+│       ├── translator.c/h               # Azure AI Translator for the entry editor
 │       ├── theme_catalog.c/h            # Theme discovery/validation under html/themes/
 │       ├── generate_url_theme.c/h       # Template path: html/themes/<theme>/ → html/templates/
 │       ├── code_highlight.c/h           # Server-side syntax highlighting (code-highlighting.md)
@@ -198,6 +214,9 @@ boat-rudder/
 │   ├── mongodb_start.sh / mongodb_dump.sh / mongodb_restore.sh
 │   ├── boat-rudder.service              # systemd unit installed by install.sh
 │   ├── boat-rudder.logrotate            # /etc/logrotate.d/boat-rudder, installed by install.sh
+│   ├── migrations/                      # One-off mongosh scripts a release may ask you to run
+│   ├── check_css_bem.py                 # BEM class-name check for CSS and templates
+│   ├── generate-client-icons.py         # Builds the comment browser/system icons
 │   └── show/                            # banner/divbar snippets sourced by the scripts
 ├── configs/
 │   └── settings.conf                    # Runtime configuration (configuration.md)
@@ -228,7 +247,7 @@ fetch from a front (`wap_upstream`, `--wap-only`).
 
 Also tracked but not part of the build or runtime: `design/` (`.xcf` image sources for theme
 artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and `db_backup/`,
-`db_backup_clean/` (MongoDB dumps - see [security.md](security.md#known-gaps)).
+`db_backup clean/` (with a space) (MongoDB dumps - see [security.md](security.md#known-gaps)).
 
 ---
 
@@ -263,13 +282,18 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
 - Loads configuration via `config_loader`.
 - Registers POSIX signal handlers (`SIGINT`, `SIGTERM` → graceful shutdown; `SIGCHLD` → zombie reap; `SIGPIPE` → ignored).
 - Uses `_Atomic int running` for the shutdown flag - formally correct for signal handler / main thread coordination.
-- Startup order: `load_config()` → `mongodb_manager_init()` (+ `cms_languages_ensure_seeded()`)
-  → `geoip_init(GEOIP_DEFAULT_DB_PATH)` → signal handlers → `server_start()` →
-  `wap_gateway_start()`. The gateway starts **after** the HTTP listener because it fetches every
-  page from it over loopback; a gateway failure is logged and the server continues.
+- Startup order: `load_config()` → `mongodb_manager_init()` (then, when MongoDB is up,
+  `cms_languages_ensure_seeded()`, `session_manager_ensure_indexes()`,
+  `cms_users_ensure_usernames()`, `cms_browser_detection_reload()`,
+  `cms_comments_ensure_indexes()`) → `geoip_init(GEOIP_DEFAULT_DB_PATH)` → `translator_init()` →
+  signal handlers → `server_start()` → `wap_gateway_start()` → `extensions_start()` →
+  `mailer_start()` → `category_ranking_start()`. The gateway starts **after** the HTTP listener
+  because it fetches every page from it over loopback; a gateway, mailer or ranking failure is
+  logged and the server continues.
 - `server_start()` returns once the listeners are up (the accept loop runs on its own thread),
   so `main()` then sleeps in a 1 s loop until `running == 0`.
-- Shutdown order: `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` →
+- Shutdown order: `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
+  `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()` →
   `mongodb_manager_cleanup()`. See [data-flow.md](data-flow.md#7-shutdown).
 
 ### `web_server/server_listener.c`

@@ -48,7 +48,7 @@ the previewed epoch.
 
 The WAP gateway's loopback fetches are counted too (one per phone request), with epoch
 `epochwml`. Whether their country is the phone's or `Unknown` depends on `127.0.0.1` being in
-`trusted_proxies` (see [wap-gateway.md](wap-gateway.md#loopback-fetch)).
+`trusted_proxies` (see [wap-gateway.md](wap-gateway.md#page-fetch)).
 
 ### Classification
 

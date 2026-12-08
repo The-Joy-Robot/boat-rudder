@@ -1167,7 +1167,7 @@ menu(current_url, epoch)                        ── src/modules/menu/menu.c
 Besides the items, `menu()` assembles:
 
 - **Logo / title** - from the theme's per-epoch logo config (`themes.logo`, see
-  [themes.md](themes.md#5-banner-footer-and-logo-per-theme-per-epoch)), falling back to the
+  [themes.md](themes.md#5-banner-footer-logo-and-home-blog-per-theme-per-epoch)), falling back to the
   legacy raw logo, then to `menu-logo_epoch<N>.html`; on epoch 3 the title is text (site name or
   custom text in a chosen font) or an image. Omitted on the home page, where the banner stands
   in for it. On WML, `menu()` itself puts a `<br>` after any non-empty logo (unless it already

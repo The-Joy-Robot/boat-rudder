@@ -103,6 +103,7 @@ shipped themes (`dark`, `light`) contain the same set.
 | | `search-item` | −1…3 | 5 (`%1$s` URL, `%2$s` title, `%3$s` "Blog - date" / "Page", `%4$s` excerpt, `%5$s` the picture or `""` - epochs 0/−1 stop at the excerpt) | | one result - also a row of `/content` |
 | | `search-image` | 1…3 | 2 (link, picture URL: `_small` on 3, the `_micro` GIF on 1-2) | | the entry's picture at the result's left (`search_result_image()`), only when it has one |
 | | `search-mark` | −1…3 | 1 | | the matched words inside an excerpt (no trailing newline) |
+| `site/` | `site`, `site-item` | −1…3 | 2 (title, items) / 2 (URL, site title) | | `/` site chooser for `Host`-less browsers behind a multi-site front (`site_page()`, `site_directory` / `site_key` in [configuration.md](configuration.md)) |
 | `theme/` | `theme`, `theme-item` | 1, 2, 3 | 2 / 3-4 | | `/theme` page (no WML/epoch 0 variant) |
 
 ### Content blocks (`elements/`)

@@ -24,8 +24,8 @@ int main(void) {
     expect("", 10, "");
     expect("short", 10, "short");                       // fits: unchanged, no "..."
     expect("exactly10!", 10, "exactly10!");
-    expect("two busy weeks for AI", 12, "two busy...");  // back to the last space
-    expect("two busy weeks, for AI", 15, "two busy weeks...");  // no trailing comma
+    expect("two busy weeks for us", 12, "two busy...");  // back to the last space
+    expect("two busy weeks, for us", 15, "two busy weeks...");  // no trailing comma
     expect("supercalifragilistic", 8, "supercal...");   // no space in reach: hard cut
     expect("año más pequeño", 2, "a...");               // "ñ" is 2 bytes: never split
     expect("ab ñ", 3, "ab...");

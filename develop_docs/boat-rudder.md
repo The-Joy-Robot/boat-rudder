@@ -278,9 +278,9 @@ last-resort fallback) or picking it as the active theme from `/dashboard/setting
 
 **Which theme renders a request** is resolved per request, like the language: `?theme=` →
 `theme` cookie (set by the visitor's theme selector) → `site_settings.active_theme` → `theme` in
-the config. Each theme can be customized from the dashboard without touching files: 40 colors
+the config. Each theme can be customized from the dashboard without touching files: 49 colors
 (one palette for epochs 1-3), per-epoch banner, footer and logo, a logo font from the uploaded
-font library, and a full replacement of its epoch 3 stylesheet. Step by step, including how to
+font library, and a customization layer over its epoch 3 stylesheets. Step by step, including how to
 create a theme: [reference/themes.md](reference/themes.md).
 
 ### 2.4 Two kinds of placeholders
@@ -999,19 +999,19 @@ Features added after the initial home-page MVP (dated history in [../CHANGELOG.m
 
 - **CMS entries**: `/blog/<link>` and `/page/<link>` served from a MongoDB `entries` collection with a per-language `header` (image, title, summary, date, hide-author) plus an `author_id` reference into `users`, and an ordered `content[]` array of typed blocks. **Drafts** (`enabled: false`) are visible only to signed-in users, marked `[Draft]`.
 - **Blog listing** (`/blog`), **category-filtered listing** (`/blog/category/<slug>`) with a category bar under the navbar, and the home "Latest Blog Posts" section.
-- **Content block types** (13): `title` (H1-H6), `paragraph` (rich text, `lead`/`note` styles), `image` (size and left/center/right/float-left/float-right alignment), `byline`, `gallery`, `separator`, `link`, `list`, `table`, `code-text`, `youtube-embed`, `social-networks` and `generic`, on every epoch. Retro epochs degrade per type rather than dropping the block: `youtube-embed` and, on epochs −1/0, `image` become scannable QR codes, `table` becomes ASCII art (epochs 0-1) or label/value lines (WML).
-- **Server-side syntax highlighting** for `code-text` in 8 languages, colored from the theme on epochs 1-3, with line numbers and a reload-based toggle (`?code_lines=off`) for old browsers.
+- **Content block types** (16): `title` (H1-H6), `paragraph` (rich text, `lead`/`note` styles), `image` (size and left/center/right/float-left/float-right alignment), `byline`, `gallery`, `separator`, `link`, `list`, `table`, `code-text`, `terminal`, `youtube-embed`, `social-networks`, `generic`, `related-posts` and `entry-index`, on every epoch. Retro epochs degrade per type rather than dropping the block: `youtube-embed` and, on epochs −1/0, `image` become scannable QR codes, `table` becomes ASCII art (epochs 0-1) or label/value lines (WML).
+- **Server-side syntax highlighting** for `code-text` in 22 languages plus plain text, colored from the theme on epochs 1-3, with line numbers and a reload-based toggle (`?code_lines=off`) for old browsers.
 - **QR codes and short links**: `/qr/<code>` short links keep QR codes small; `/youtube-qr/<id>` and `/image-qr/<code>` epoch-0 pages; WBMP/GIF/Unicode/Latin-1 block renderers.
 - **Gallery**: epoch 3 CSS grid with lightbox (click to open, prev/next, ESC); epochs 1-2 paginated viewer; epochs −1/0 a QR code to the gallery; `/gallery/<id>` public route with a "Back to <entry>" link.
 - **Media admin** (`/dashboard/media`): directory management, drag-and-drop upload, per-author `default` directory, move and bulk delete, `scripts/image-optimizer.sh` (5 variants per image via ImageMagick), paginated grid, media picker modal for the entry editor; under 600px the directory column is a drawer opened from a *Directories* button.
 - **Entry editor** (`/dashboard/entries/<id>/edit`): WYSIWYG-style - a sheet drawn like the published entry where paragraphs and titles are written in place, one context bar for the open block's tools and actions, a settings panel (a drawer on small screens), Enter/Backspace/arrows across blocks, a `/` block menu, Markdown shortcuts, paragraph/heading/list type switching, server-rendered previews (`/dashboard/api/block-preview`) for the other blocks, table grid editor, gallery thumbnail drag-and-drop, drag-and-drop block reorder, publish/autosave toggles.
-- **Authentication**: login (Argon2id via libsodium), session cookies, roles (Administrador / Autor).
+- **Authentication**: login (Argon2id via libsodium), session cookies with a CSRF token, roles Administrador, Autor, Moderador, Observador (read only) and Comentarista (commenters, no dashboard).
 - **Dashboard maintainers**: Categories, Languages, Menu, Users (with a display `name` used as the entry author).
 - **Active menu item**: `--selected` CSS modifier on the nav item matching the current URL, and on the active category in the category bar.
 - **Languages**: `languages` collection drives the default content language; `/dashboard/languages` to add/remove/set default; **per-visitor language** via `?lang=` and a `lang` cookie (`/language`, `/language/set`), carried through links on old epochs.
 - **Multipart body reading**: router reads full POST body based on `Content-Length` (supports file uploads up to 10 MiB, `413` beyond).
 - **Site personalization**: site name (`site_settings`), per-theme raw-HTML banner/footer per epoch with image uploads, `/dashboard/settings/preview` (any epoch, any screen size) and a signed-in-user navbar link.
-- **Theme system**: `html/templates/` (shared) vs `html/themes/<theme>/` split, per-request theme resolution (`?theme=` → cookie → active theme → config) with a visitor theme selector, a `themes` collection with 34 DB-editable colors (backgrounds with opacity), structured per-epoch logos (epoch −1 a PNG plus its WBMP twin), a customization layer over each epoch 3 stylesheet, a **theme customizer** with live preview, and a **font library** (`/dashboard/settings/fonts`) for the epoch 3 logo - see [reference/themes.md](reference/themes.md).
+- **Theme system**: `html/templates/` (shared) vs `html/themes/<theme>/` split, per-request theme resolution (`?theme=` → cookie → active theme → config) with a visitor theme selector, a `themes` collection with 49 DB-editable colors (backgrounds with opacity), structured per-epoch logos (epoch −1 a PNG plus its WBMP twin), a customization layer over each epoch 3 stylesheet, a **theme customizer** with live preview, and a **font library** (`/dashboard/settings/fonts`) for the epoch 3 logo - see [reference/themes.md](reference/themes.md).
 - **WML for real devices**: every WML response paginated to single-packet (860-byte) pages, compact `[Menu]`/`[Categories]` links with `/menu` and `/blog/categories` pages, and the **WAP 1.x gateway** (UDP, WBXML) - see [reference/wap-gateway.md](reference/wap-gateway.md).
 - **Legacy browser charset**: Latin-1 transcoding for epoch 1, WML and the pre-Unicode readers of epoch 0 - Cello, the Line Mode Browser, HTTP/0.9 clients (`request_charset`).
 - **HTTP/0.9**: a genuine simple request gets an RFC 1945 Simple-Response (no status line or headers) in epoch 0; static files keep their headers (Cello).
@@ -1021,8 +1021,19 @@ Features added after the initial home-page MVP (dated history in [../CHANGELOG.m
 
 ## 9. Roadmap (not yet implemented)
 
-- **Site settings**: a configurable favicon and SEO metadata (Open Graph, JSON-LD) for epoch 3 -
-  see [plans/site-settings-plan.md](plans/site-settings-plan.md). (Site name, page titles,
+Next versions, in order of priority:
+
+1. **RSS / JSON feeds**: notifications of new news and blog entries through RSS and JSON feeds.
+2. **News and blog API** for client applications.
+3. **Image editor** in the media library: crop, draw, highlight, rotate, color.
+4. **RealPlayer video server**.
+5. **Micro-BBS**: content and comments through a micro bulletin board system.
+6. **IRC chat**.
+
+Also pending:
+
+- **Site settings**: SEO metadata (Open Graph, JSON-LD) for epoch 3 -
+  see [plans/site-settings-plan.md](plans/site-settings-plan.md). (Site name, page titles, favicons and
   per-theme banner/footer/logo are implemented.)
 - A dashboard editor for the home page's content: today it is the `/` entry's blocks if such an
   entry exists, else the built-in `UPDATES[]` list.

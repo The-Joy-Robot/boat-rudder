@@ -169,7 +169,7 @@ All **E3, A**. Detailed behavior in [themes.md](themes.md) and [fonts.md](fonts.
 | `GET` | `/dashboard/settings/themes/<key>/customize` | `site_settings_customize_page()` | The theme customizer: per-epoch panels, live preview, CSS drawer ([themes.md](themes.md#81-theme-customizer)). Guard: Theme |
 | `GET` | `/dashboard/settings/themes/<key>` | - | `302` to `…/<key>/customize` (to the list for an unknown key) |
 | `POST` | `/dashboard/settings/themes/<key>/activate` | `cms_set_active_theme()` | Sets `site_settings.active_theme`; `302` to the field `return` when it is this theme's customizer, else to the list |
-| `POST` | `/dashboard/settings/themes/<key>/colors` | `cms_update_theme_colors()`, `cms_update_theme_logo_font()` | 47 color fields (hyphenated names, `*-alpha` companions for backgrounds) + `logo-font`; `302` to the theme's customizer. Guard: Theme |
+| `POST` | `/dashboard/settings/themes/<key>/colors` | `cms_update_theme_colors()`, `cms_update_theme_logo_font()` | 49 color fields (hyphenated names, `*-alpha` companions for backgrounds) + `logo-font`; `302` to the theme's customizer. Guard: Theme |
 | `GET` | `/dashboard/settings/themes/<key>/banner` | `site_settings_banner_page()` | Guard: Theme |
 | `POST` | `/dashboard/settings/themes/<key>/banner/<epoch>` | `cms_update_theme_banner()` | Field `html` (≤ 128 KiB); `""` restores the file |
 | `GET` | `/dashboard/settings/themes/<key>/footer` | `site_settings_footer_page()` | Guard: Theme |
@@ -177,6 +177,7 @@ All **E3, A**. Detailed behavior in [themes.md](themes.md) and [fonts.md](fonts.
 | `GET` | `/dashboard/settings/themes/<key>/logo` | `site_settings_logo_page()` | Guard: Theme |
 | `POST` | `/dashboard/settings/themes/<key>/logo/<epoch>` | `cms_update_theme_logo_config()` | Fields `mode`, `text`, `font`, `navbar-image`, `footer-image`; mode forced per epoch server-side |
 | `POST` | `/dashboard/settings/themes/<key>/home-blog/<epoch>` | `cms_update_theme_home_blog_background()`, `cms_update_theme_home_blog_item_background()` | Epoch `2`/`3` only (`404` otherwise). Fields `background`, `item-background`: filenames under `content/themes/<key>/home-blog/epoch<N>/`, sanitized like an upload (`400` if invalid), `""` = the theme's own; on epoch 2 also `item-background-color` (`1` = show the item's background color, absent = hide it, `cms_update_theme_home_blog_item_color_shown()`); `302` to the customizer |
+| `POST` | `/dashboard/settings/themes/<key>/home-news/<epoch>` | `cms_update_theme_home_news_background()` | Epoch `2`/`3` only (`404` otherwise). Field `background`: a filename under `content/themes/<key>/home-news/epoch<N>/`, sanitized like an upload (`400` if invalid), `""` = none; `302` to the customizer |
 | `GET` | `/dashboard/settings/themes/<key>/css`, `…/admin-css` | `site_settings_css_page()` | Public / admin stylesheet customization layer, with the original read-only (one tab each). Guard: Theme |
 | `POST` | `/dashboard/settings/themes/<key>/css`, `…/admin-css` | `cms_update_theme_css()` | Field `css` (≤ 128 KiB): the layer appended after the theme's file |
 | `POST` | `/dashboard/settings/themes/<key>/css/restore`, `…/admin-css/restore` | `cms_update_theme_css(key, sheet, "")` | *Discard my changes*: an empty layer, the plain file again |
@@ -245,7 +246,7 @@ theme's own `assets/` ([themes.md](themes.md#7-theme-uploads-and-wbmp-conversion
 
 | Method | Path | Query | Response |
 |---|---|---|---|
-| `GET` | `/dashboard/api/theme-assets/list` | `theme`, `component` (`banner`/`footer`/`logo`/`home-blog`), `epoch` (`-1`…`3`) | `{"files":[…]}` (empty list on any invalid argument) |
+| `GET` | `/dashboard/api/theme-assets/list` | `theme`, `component` (`banner`/`footer`/`logo`/`home-blog`/`home-news`), `epoch` (`-1`…`3`) | `{"files":[…]}` (empty list on any invalid argument) |
 | `POST` | `/dashboard/api/theme-assets/upload` | same | `{ok, filename}`; multipart `file` (`.png/.jpg/.jpeg/.gif`; epoch −1: `.png` only - kept, with a `.wbmp` twin written next to it, and the `.wbmp` name returned); `400` plain text on a bad file |
 | `POST` | `/dashboard/api/theme-assets/delete` | same + `file` | Plain text `Deleted`; on epoch −1 the PNG/WBMP twin goes too |
 

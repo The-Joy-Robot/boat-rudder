@@ -326,11 +326,13 @@ the shipped `html/themes/` may name a particular site:
 - Site-specific values live in the deployment's `configs/settings.conf` and
   database, never in the repository's defaults.
 
-Known violations to clean up: `alt="The Retro Center"` in the shipped
-themes' `mainbanner_epoch{1,2}.html` and `menu-logo_epoch{1,2}.html`, the
+Known violations to clean up: the
 `http://theretrocenter.com/page/text-browsers` URL in
 `qr_generator.c`'s text-QR footer, and the development host values in the
-tracked `configs/settings.conf`.
+tracked `configs/settings.conf` (`public_url` is a LAN address). Not a site
+name but the same kind of leak: `render_social_networks()` in
+`entry_page.c` builds its icon URLs on `/themes/dark/assets/social-networks/`
+whatever the visitor's theme.
 
 ---
 

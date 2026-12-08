@@ -83,7 +83,7 @@ ImageMagick.
 - `extract_youtube_id()` accepts only `[A-Za-z0-9_-]`, since the id becomes part of a file path.
 
 WBMP output goes through `write_wbmp()` (`src/utils/wbmp_writer.c`), shared with the theme logo
-converter ([themes.md](themes.md#7-theme-assets-and-wbmp-conversion)).
+converter ([themes.md](themes.md#7-theme-uploads-and-wbmp-conversion)).
 
 ---
 

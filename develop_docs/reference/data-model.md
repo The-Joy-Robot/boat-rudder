@@ -20,7 +20,7 @@ collections). Nothing else in the code base opens a collection.
 | Epoch-keyed sub-document | A per-epoch value (`banner_html`, `footer_html`, `logo_html`, `logo`) is keyed `epoch_neg1`, `epoch0` … `epoch3` - BSON field names cannot start with `-`, so epoch −1 is spelled out (`epoch_field_name()` in `cms_themes.c`). |
 | ObjectId ↔ hex | Every C struct carries ObjectIds as 24-char hex strings (`char id[25]` or `char *id`); conversion happens in `src/db/`. |
 | Graceful degradation | Every reader returns an empty result (or a documented default) when MongoDB is down, so a page never fails because of the database - see [configuration.md](configuration.md#notes). |
-| Indexes | Only the `sessions` indexes are created by the code (`session_manager_ensure_indexes()` at startup); every other collection has `_id` only. See [Index recommendations](#index-recommendations). |
+| Indexes | Created by the code at startup for `sessions`, `users`, `comments`, `comment_tokens`, `captcha_used` and `mail_queue`; every other collection has `_id` only. See [Index recommendations](#index-recommendations). |
 
 ---
 
@@ -243,7 +243,7 @@ home content and the blog beside the news before it - see
 (absent means `false`) puts the site in maintenance mode (the code's historical name is "under
 construction"): every visitor but an Administrador gets
 the `page` entry whose `link` is `under_construction_page` (see
-[rendering.md](rendering.md#under-construction-mode)), and only an Administrador can sign in -
+[rendering.md](rendering.md#maintenance-mode)), and only an Administrador can sign in -
 and also an Autor, who then sees the real site too, while `under_construction_authors` is
 `true` (absent means `false`), so content can be prepared before the site opens.
 
@@ -455,14 +455,25 @@ cascades. Readers tolerate dangling references.
 
 ## Index recommendations
 
-Apart from `sessions` (whose indexes the server creates itself), the code relies on the default
-`_id` index only. Queries that would benefit from an index as a site grows (create them by hand
-with `mongosh`; nothing in the code depends on them existing):
+The server creates these indexes itself at startup (idempotent `createIndexes` commands, run
+as raw commands so libmongoc older than 1.28 works):
+
+| Collection | Index | Created by |
+|---|---|---|
+| `sessions` | `{token: 1}` unique (`token_unique`); `{expires_at: 1}` TTL (`expires_at_ttl`) | `session_manager_ensure_indexes()` |
+| `users` | `{username: 1}` unique among users that have one (`username_unique`, partial) | `cms_users_ensure_usernames()` |
+| `users` | `{email: 1}` unique, case-insensitive (`email_ci`, collation `en`, strength 2) | `cms_comments_ensure_indexes()` |
+| `comments` | `{entry_id, status, created_at}`, `{status, created_at: -1}`, `{ip_hash, created_at: -1}`, `{commenter_id, created_at: -1}`; `{expires_at: 1}` TTL (unverified comments only) | `cms_comments_ensure_indexes()` |
+| `comment_tokens` | `{token_hash: 1}` unique; `{expires_at: 1}` TTL | `cms_comments_ensure_indexes()` |
+| `captcha_used` | `{nonce: 1}` unique; `{expires_at: 1}` TTL | `cms_comments_ensure_indexes()` |
+| `mail_queue` | `{status: 1, next_attempt_at: 1}` - only when mail is configured | the mailer thread on start (`requeue_interrupted()`) |
+
+Everything else relies on the default `_id` index. Queries that would benefit from an index as a
+site grows (create them by hand with `mongosh`; nothing in the code depends on them existing):
 
 | Collection | Query | Suggested index |
 |---|---|---|
 | `entries` | `cms_get_entry_by_link()` by `link`; lists by `{type, enabled}` sorted by `header.date` | `{link: 1}`, `{type: 1, enabled: 1, "header.date": -1}` |
-| `users` | `auth_login_user()` by `email` | `{email: 1}` unique (uniqueness is currently enforced only in code) |
 | `short_links` | `find_code_for_path()` by `target_path` | `{target_path: 1}` unique |
 | `media` | listings by `dir_id` | `{dir_id: 1, _id: -1}` |
 | `entry_visits_daily` | report filters on `{year, month}`, `{year, week}`, `date` | `{date: 1}`, `{year: 1, month: 1}` |

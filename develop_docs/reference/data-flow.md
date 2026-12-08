@@ -26,12 +26,20 @@ main()
   │     mongoc_init() + mongoc_client_pool_new()
   │     failure → logged, server continues; /login and /dashboard return 503 (see §5b/§5c)
   │
-  ├─ cms_languages_ensure_seeded()   ← only if mongodb_manager_init() succeeded
-  │     inserts {code:"en", name:"English", is_default:true} iff `languages` is empty
+  ├─ only if mongodb_manager_init() succeeded:
+  │     cms_languages_ensure_seeded()   inserts {code:"en", name:"English", is_default:true}
+  │                                     iff `languages` is empty
+  │     session_manager_ensure_indexes()
+  │     cms_users_ensure_usernames()    permanent usernames + their unique index
+  │     cms_browser_detection_reload()  the stored rules (else the factory ones)
+  │     cms_comments_ensure_indexes()   commenters migration + users/comments/token indexes
+  │                                     (data-model.md, Index recommendations)
   │
   ├─ geoip_init("./data/GeoLite2-Country.mmdb")      ── modules/analytics/geoip.c
   │     HAVE_MAXMINDDB: MMDB_open(MMAP); missing/bad file → warning, countries "Unknown"
   │     without libmaxminddb: no-op stub, logs that country detection is disabled
+  │
+  ├─ translator_init()               libcurl global setup, before any request thread
   │
   ├─ signal(SIGINT/SIGTERM → handle_shutdown, SIGCHLD → reap)
   │
@@ -55,6 +63,12 @@ main()
   │     reads extensions/*/extension.conf and which are enabled (collection
   │     `extensions`), starts the supervisor thread, which launches the program of
   │     every enabled extension within a second. See extensions.md.
+  │
+  ├─ mailer_start()                  only with mail configured and MongoDB up: the sender
+  │     thread (mail_queue, libcurl SMTP). Failure → logged, server continues.
+  │
+  ├─ category_ranking_start()        the thread that re-ranks each section's category
+  │     bar from recent visits (cms_category_ranking.c). Failure → logged.
   │
   └─ while (running) sleep(1)   until SIGINT/SIGTERM  ─────────────────►  see §7
 ```
@@ -536,6 +550,10 @@ SIGINT / SIGTERM
 
 main loop exits (≤ 1 s)
   │
+  ├─ category_ranking_stop()       join the ranking thread
+  │
+  ├─ mailer_stop()                 wake and join the sender thread
+  │
   ├─ extensions_stop()
   │     join the supervisor; SIGTERM every extension, SIGKILL after 3 s; remove sockets
   │
@@ -551,6 +569,8 @@ main loop exits (≤ 1 s)
   │     stop + join the IP-table cleanup thread; free(ip_table)
   │
   ├─ geoip_cleanup()            MMDB_close (no-op without libmaxminddb)
+  │
+  ├─ translator_cleanup()
   │
   └─ mongodb_manager_cleanup()
         mongoc_client_pool_destroy() + mongoc_cleanup()
@@ -597,7 +617,7 @@ Details: [wap-gateway.md](wap-gateway.md).
 | `RateEntry` | `wap_gateway.c` (internal) | WAP gateway per-IP minute window (256 entries, gateway thread only) |
 | `WbxmlBuf` | `wap_gateway/wbxml.h` | Compiled WBXML page (`data`, `len`) |
 | `CmsEntry`, `CmsContentBlock` | `db/cms_entries.h` | An entry resolved to one language, for rendering |
-| `CmsThemeColors` | `db/cms_themes.h` | The theme's 40 color tokens |
+| `CmsThemeColors` | `db/cms_themes.h` | The theme's 49 color tokens |
 | `CmsLogoConfig` / `CmsLogoMode` | `db/cms_themes.h` | Per-epoch logo: mode (unset/text/image), text, font, images |
 | `CmsFont` | `db/cms_fonts.h` | Uploaded font: id, name, filename |
 | `CodeHighlightPalette` | `utils/code_highlight.h` | Colors and flags for epoch 0-2 highlighting |
