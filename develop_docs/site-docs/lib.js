@@ -254,7 +254,7 @@ function composeHub() {
 // A page's icon, as covers/render.py stores it: bare, like any library
 // picture - each epoch asks for its own size.
 function iconUrl(link) {
-    return "/content/posts/theretrocenter.com/Docs/icon-" + link + ".jpg";
+    return "/content/posts/thejoyrobot/Docs/icon-" + link + ".jpg";
 }
 
 function upsertPage(page, authorId, date) {

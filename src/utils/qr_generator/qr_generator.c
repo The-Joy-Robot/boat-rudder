@@ -381,7 +381,7 @@ int generate_qr_wbmp(const char *text, const char *fs_path) {
 // the code is.
 static void write_qr_footer(char **pp, int grid) {
     static const char LINE1[] = "More information on how to configure your text font to view";
-    static const char LINE2[] = "QR codes at http://theretrocenter.com/page/text-browsers";
+    static const char LINE2[] = "QR codes at http://boatrudder.thejoyrobot.com/page/text-browsers";
     int len1 = (int)(sizeof(LINE1) - 1);
     int len2 = (int)(sizeof(LINE2) - 1);
 

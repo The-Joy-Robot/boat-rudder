@@ -327,7 +327,7 @@ the shipped `html/themes/` may name a particular site:
   database, never in the repository's defaults.
 
 Known violations to clean up: the
-`http://theretrocenter.com/page/text-browsers` URL in
+`http://boatrudder.thejoyrobot.com/page/text-browsers` URL in
 `qr_generator.c`'s text-QR footer, and the development host values in the
 tracked `configs/settings.conf` (`public_url` is a LAN address). Not a site
 name but the same kind of leak: `render_social_networks()` in
