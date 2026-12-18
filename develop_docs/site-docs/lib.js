@@ -114,6 +114,17 @@ function entryIndex(links) {
     return block("entry-index", T(""), ids.join("|"));
 }
 
+// An entry-index of documentation pages, by link - for the guide indexes,
+// which run after every page was written, so each one has an _id by then.
+function pageIndex(links) {
+    var ids = links.map(function (l) {
+        var e = db.entries.findOne({ link: l, type: "page" }, { _id: 1 });
+        if (!e) print("  ! pageIndex: no page " + l);
+        return e ? e._id.toHexString() : null;
+    }).filter(Boolean);
+    return block("entry-index", T(""), ids.join("|"));
+}
+
 // An internal link inside paragraph text.
 function a(href, text) { return '<a href="' + href + '">' + text + "</a>"; }
 
@@ -209,7 +220,21 @@ function composeGuideIndex(guideKey) {
     g.sections.forEach(function (s) {
         blocks.push(h2(s.title.en, s.title.es));
         if (s.intro) blocks.push(p(s.intro.en, s.intro.es));
-        s.pages.forEach(function (l) { blocks.push(p(indexLine(l, "en"), indexLine(l, "es"))); });
+        // Published pages as an entry-index block - a row each, with the
+        // page's icon (MANIFEST.covers), title and summary; one not written
+        // yet as a plain "coming soon" line. A run of published pages shares
+        // one block, so the order stays the manifest's.
+        var run = [];
+        var flush = function () {
+            if (run.length) blocks.push(pageIndex(run));
+            run = [];
+        };
+        s.pages.forEach(function (l) {
+            if (isLive(l)) { run.push(l); return; }
+            flush();
+            blocks.push(p(indexLine(l, "en"), indexLine(l, "es")));
+        });
+        flush();
     });
     var other = MANIFEST.guides[g.other];
     blocks.push(sep());
@@ -226,6 +251,12 @@ function composeHub() {
 
 // ------------------------------------------------------------- database
 
+// A page's icon, as covers/render.py stores it: bare, like any library
+// picture - each epoch asks for its own size.
+function iconUrl(link) {
+    return "/content/posts/theretrocenter.com/Docs/icon-" + link + ".jpg";
+}
+
 function upsertPage(page, authorId, date) {
     var content = page.blocks.map(function (b, i) {
         return { _id: new ObjectId(), type: b.type, order: i, text: b.text, extra_data: b.extra_data };
@@ -237,6 +268,7 @@ function upsertPage(page, authorId, date) {
         author_id: authorId,
         hide_author: true,
     };
+    if (MANIFEST.covers.indexOf(page.link) !== -1) header.image_url = iconUrl(page.link);
     var existing = db.entries.findOne({ link: page.link }, { _id: 1 });
     var entryId = existing ? existing._id : new ObjectId();
 

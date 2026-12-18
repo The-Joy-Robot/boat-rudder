@@ -30,6 +30,9 @@ BR_USER=<admin email> BR_PASS=<password> DOCS_ANON='<real>=<shown>;...' \
 #    email address is masked as user@example.com first. Example: 'mysite.com=admin;tryme=demo'
 #    The site bans bursts of requests for ~10 s; capture.py waits and retries on its own.
 
+# 1b. Page icons (only when one changed). Needs Google Chrome and ImageMagick; no login:
+python3 develop_docs/site-docs/covers/render.py [docs-media ...]   # --sheet out.png: review them first
+
 # 2. Pages (idempotent: found by link, replaced in place)
 mongosh "mongodb://localhost:27017/boat_rudder" develop_docs/site-docs/load.js
 ```
@@ -37,6 +40,15 @@ mongosh "mongodb://localhost:27017/boat_rudder" develop_docs/site-docs/load.js
 The media directory `documentation` must exist (create it in the media library once). The
 screenshots are shot in the **dark** theme, at 1440x900, with numbered callouts that the caption
 under each picture refers to.
+
+**Icons.** Every page has an icon, drawn as SVG in `covers/icons.py` (one entry per link): one
+bold pictogram on a dark background, 800x600 (`covers.css`), cyan for a user guide page and orange
+for a developer guide one. It is the picture beside the page in the guide's index (an entry-index
+row, 120x72, cropped to fill), in /content and in search results - so no frame and no words, and
+strokes thick enough for 80px and the GIF sizes. `render.py --sheet out.png` draws them all at those
+sizes to review; `render.py [link ...]` turns each into `icon-<link>.jpg` and its five sizes in the
+`Docs` media folder. List the page in `MANIFEST.covers` (manifest.js) and `load.js` makes it the
+entry's `header.image_url`.
 
 ## Writing a page
 

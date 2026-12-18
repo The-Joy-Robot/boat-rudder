@@ -1,5 +1,7 @@
 #include "content_page.h"
+#include "../blog_list/blog_list.h"
 #include "../search_page/search_page.h"
+#include "../../utils/category_tags.h"
 #include "../../db/cms_entries.h"
 #include "../../db/cms_site_settings.h"
 #include "../../utils/detect_epoch.h"
@@ -27,26 +29,48 @@ static char *load_template(const char *subpath_fmt, int epoch) {
     return tpl;
 }
 
-// One row, the search results' own (search/search-item_epoch<N>.html: link,
-// title, meta, text, picture): news and blog posts dated, pages labelled
-// "Page", the entry's picture on the left. WML leaves the summary out - the
-// deck is read on a few lines.
-static char *render_item(int epoch, const char *item_tpl, const CmsBlogListItem *item) {
+// One entry. Epochs 1-3: the blog list's card (`style`, blog_list.h) - the
+// picture, title, summary, and a byline of author, categories and date (a
+// page has neither: it says nothing of its type). Epochs 0 and -1: the search results' row
+// (search/search-item_epoch<N>.html: link, title, meta, text), WML without
+// the summary - the deck is read on a few lines.
+static char *render_item(int epoch, const char *item_tpl, const BlogCardStyle *style,
+                         const CmsBlogListItem *item) {
     char url[600];
     entry_url(url, sizeof(url), item->type, item->link);
-    const char *meta = !entry_section_for_type(item->type) ? "Page"
-                     : item->header_date[0] ? item->header_date : "";
+    bool section = entry_section_for_type(item->type) != NULL;
 
     char *excerpt = epoch == EPOCH_WML ? strdup("")
                                        : text_excerpt(item->header_summary, CONTENT_SUMMARY_MAX);
     char *url_enc = search_escape(url, epoch);
     char *title   = search_escape(item->header_title ? item->header_title : "", epoch);
     char *summary = excerpt ? search_escape(excerpt, epoch) : NULL;
-    char *image = url_enc ? search_result_image(epoch, url_enc, item->header_image_url) : NULL;
-    char *row = (url_enc && title && summary && image)
-        ? render_template(item_tpl, url_enc, title, meta, summary, image) : NULL;
+    char *row = NULL;
 
-    free(image);
+    if (style && url_enc && title && summary) {
+        char *author = search_escape(item->header_hide_author || !item->header_author
+                                         ? "" : item->header_author, epoch);
+        char *middle = section
+            ? category_tags_render_list(item->category_links, item->category_names,
+                                        item->category_count, epoch)
+            : strdup("");
+        if (author && middle) {
+            // A page isn't dated content (see entry_page()), so no date.
+            BlogCard card = {
+                .url = url_enc, .image_url = item->header_image_url, .title = title,
+                .text = summary, .author = author, .middle_html = middle,
+                .date = section ? item->header_date : "",
+                .compact = !section,
+            };
+            row = blog_card_render(style, &card);
+        }
+        free(author);
+        free(middle);
+    } else if (url_enc && title && summary) {
+        const char *meta = section ? item->header_date : "";
+        row = render_template(item_tpl, url_enc, title, meta, summary, "");
+    }
+
     free(excerpt);
     free(url_enc);
     free(title);
@@ -56,8 +80,8 @@ static char *render_item(int epoch, const char *item_tpl, const CmsBlogListItem 
 
 // The list of `type` under `heading`, with a "View all" link to `all_url`
 // (NULL: none); "" when nothing of that type is published.
-static char *render_list(int epoch, const char *lang, const char *type, const char *heading,
-                         const char *all_url) {
+static char *render_list(int epoch, const char *lang, const BlogCardStyle *style,
+                         const char *type, const char *heading, const char *all_url) {
     bool pages = strcmp(type, "page") == 0;
     char *skip_page = NULL;
     if (pages) {
@@ -71,7 +95,7 @@ static char *render_list(int epoch, const char *lang, const char *type, const ch
                          &items, &count);
 
     char *list_tpl = load_template("content/content-list_epoch%d.html", epoch);
-    char *item_tpl = load_template("search/search-item_epoch%d.html", epoch);
+    char *item_tpl = style ? strdup("") : load_template("search/search-item_epoch%d.html", epoch);
     char *all_tpl  = load_template("content/content-all_epoch%d.html", epoch);
     char *rows = NULL, *all = NULL, *result = NULL;
     if (!list_tpl || !item_tpl || !all_tpl) goto cleanup;
@@ -82,7 +106,7 @@ static char *render_list(int epoch, const char *lang, const char *type, const ch
         if (pages && (strcmp(items[i].link, "/") == 0 ||
                       (skip_page && skip_page[0] && strcmp(items[i].link, skip_page) == 0)))
             continue;
-        char *row = render_item(epoch, item_tpl, &items[i]);
+        char *row = render_item(epoch, item_tpl, style, &items[i]);
         rows = row ? str_append(rows, row) : (free(rows), NULL);
         free(row);
         shown++;
@@ -112,19 +136,26 @@ char *content_page(int epoch, const char *lang) {
     const EntrySection *blog = entry_section_for_type("blog");
     if (!news || !blog) return NULL;
 
+    // Epochs 1-3 look like the blog list: its cards, in its container.
+    BlogCardStyle *style = epoch >= EPOCH_EARLY ? blog_card_style_new(epoch) : NULL;
+    if (epoch >= EPOCH_EARLY && !style) return NULL;
+
     char *page_tpl = load_template("content/content_epoch%d.html", epoch);
     char *hidden = search_hidden_fields(epoch);
-    char *news_list = render_list(epoch, lang, news->type, news->name, news->path);
-    char *blog_list = render_list(epoch, lang, blog->type, blog->name, blog->path);
-    char *page_list = render_list(epoch, lang, "page", "Pages", NULL);
+    char *news_list = render_list(epoch, lang, style, news->type, news->name, news->path);
+    char *blog_list = render_list(epoch, lang, style, blog->type, blog->name, blog->path);
+    char *page_list = render_list(epoch, lang, style, "page", "Pages", NULL);
 
     char *result = NULL;
     if (page_tpl && hidden && news_list && blog_list && page_list) {
         char *lists = render_template("%s%s%s", news_list, blog_list, page_list);
-        if (lists) result = render_template(page_tpl, hidden, lists);
+        char *body = lists ? render_template(page_tpl, hidden, lists) : NULL;
+        result = style && body ? blog_list_frame(epoch, "Content", body) : body;
+        if (result != body) free(body);
         free(lists);
     }
 
+    blog_card_style_free(style);
     free(page_tpl);
     free(hidden);
     free(news_list);

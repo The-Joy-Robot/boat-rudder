@@ -43,7 +43,7 @@ docPage({ link: "docs-entry-editor", blocks: [
         "The top bar's controls, numbered as in the list below.",
         "Los controles de la barra superior, numerados como en la lista de abajo."),
     ol([
-        "Dashboard: back to the dashboard. If something is not saved, the browser asks before leaving.",
+        "Entries: back to the list of entries. If something is not saved, the browser asks before leaving.",
         "View post: opens the public page in a new tab - drafts too, because you are signed in.",
         "Save all: saves the settings, the header and every block at once. The status beside it says <em>Saved</em> or why it could not save.",
         "Manual / Auto: with Auto, the editor saves by itself three seconds after you stop typing.",
@@ -52,7 +52,7 @@ docPage({ link: "docs-entry-editor", blocks: [
         "Languages: one tab per site language. Each tab shows that language's text in every block and in the header.",
         "Settings: shows or hides the settings panel.",
     ], [
-        "Dashboard: vuelve al panel. Si hay algo sin guardar, el navegador pregunta antes de salir.",
+        "Entries: vuelve al listado de entradas. Si hay algo sin guardar, el navegador pregunta antes de salir.",
         "View post: abre la página pública en otra pestaña, incluso si es un borrador, porque tienes la sesión iniciada.",
         "Save all: guarda los ajustes, la cabecera y todos los bloques a la vez. El estado al lado dice <em>Saved</em> o por qué no pudo guardar.",
         "Manual / Auto: en Auto, el editor guarda solo tres segundos después de que dejas de escribir.",

@@ -66,6 +66,9 @@ docPage({ link: "docs-media", blocks: [
         "Move to...: las mueve a otra carpeta. Las entradas que las usan siguen funcionando solo si las actualizas, así que mueve las imágenes antes de usarlas.",
         "Delete selected: las borra con todas sus versiones, previa confirmación. Una entrada que usaba una no muestra nada en su lugar.",
     ]),
+    p(
+        "A click on a picture (not on its checkbox) opens it large; the arrows step through the folder. When the editor opened the library, the large view also has a button that uses the picture on screen and closes both windows: <strong>Use this image</strong> for an image block or a cover, <strong>Add and use selected</strong> for a gallery, which adds it to the pictures already checked.",
+        "Un clic en una imagen (no en su casilla) la abre en grande; las flechas recorren la carpeta. Cuando el editor abrió la biblioteca, la vista grande tiene además un botón que usa la imagen en pantalla y cierra ambas ventanas: <strong>Use this image</strong> para un bloque de imagen o una portada, <strong>Add and use selected</strong> para una galería, que la suma a las imágenes ya marcadas."),
 
     h2("Galleries", "Galerías"),
     p(

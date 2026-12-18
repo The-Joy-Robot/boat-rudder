@@ -54,6 +54,43 @@ char *blog_list(int epoch, const char *lang, const EntrySection *section,
 char *blog_list_category(int epoch, const char *lang, const EntrySection *section,
                          const char *category_id_hex, const char *base_url, int page, int *found);
 
+// The blog list's card and container, for other listings that should look
+// like it (/content, /search): a card is
+// home-blog/home-blog-item_epoch<N>.html - or, for an entry without a
+// picture on epochs 1-3, home-blog-item-noimage_epoch<N>.html.
+//
+// Every text field is inserted as given, so the caller escapes what needs
+// it; `image_url` is the picture as stored (no size suffix), "" for none.
+// `middle_html` is the byline's middle: categories on a blog card, a label
+// such as "Page" elsewhere. `compact` (epoch 3 only; ignored elsewhere): a
+// smaller card with a smaller picture and no byline - for pages, which have no
+// date or categories - taken from home-blog-item-compact_epoch3.html (or
+// home-blog-item-compact-noimage_epoch3.html without a picture).
+typedef struct {
+    const char *url;
+    const char *image_url;
+    const char *title;
+    const char *text;
+    const char *author;
+    const char *middle_html;
+    const char *date;
+    bool compact;
+} BlogCard;
+
+// One epoch's card look, loaded once for a whole list. NULL on failure
+// (a missing template); blog_card_style_free() accepts NULL.
+typedef struct BlogCardStyle BlogCardStyle;
+BlogCardStyle *blog_card_style_new(int epoch);
+void blog_card_style_free(BlogCardStyle *style);
+
+// One card. Malloc'd; NULL on failure.
+char *blog_card_render(const BlogCardStyle *style, const BlogCard *card);
+
+// The blog list's container (home-blog/home-blog_epoch<N>.html) around
+// `body`, under `heading` - with the theme's colors and, on epoch 2, its
+// background, as on /blog. Malloc'd; NULL on failure.
+char *blog_list_frame(int epoch, const char *heading, const char *body);
+
 // The cover picture a list card shows for `epoch` (the variant, and a GIF
 // where JPEGs won't do), also used by the related-posts block. Epochs 1-3.
 // Malloc'd; NULL on allocation failure.

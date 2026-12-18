@@ -345,6 +345,32 @@ li {
   color: var(--br-color-blog-list-item-date, #00636a);
 }
 
+/* Compact card: a page in /content or /search (no byline). */
+.boat-rudder-home-blog-item.boat-rudder-home-blog-item--compact {
+  padding: 12px 16px;
+  margin: 16px 0;
+  align-items: center;
+}
+
+.boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__image {
+  width: 120px;
+  height: 90px;
+  min-height: 90px;
+}
+
+.boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__container {
+  margin-left: 16px;
+}
+
+.boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__container h2 {
+  font-size: 1.25em;
+  margin: 0 0 6px;
+}
+
+.boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__text {
+  margin: 0;
+}
+
 .boat-rudder-home-blog__empty {
   text-align: center;
   color: #cccccc;
@@ -431,6 +457,21 @@ li {
   display: flex;
   align-items: baseline;
   margin: 10px 0 20px;
+}
+
+/* "Edit" over an entry, shown only to its author or an Administrador. */
+.boat-rudder-entry-edit {
+  text-align: right;
+  margin: 0 0 10px;
+}
+
+.boat-rudder-entry-edit__btn {
+  display: inline-block;
+  padding: 6px 16px;
+  font-weight: bold;
+  text-decoration: none;
+  border: 1px solid var(--br-color-blog-list-item-border, #00ffab);
+  background-color: var(--br-color-blog-list-item-background, #000000);
 }
 
 /* Equal thirds, so the categories in the middle column land in the true
@@ -1034,8 +1075,8 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
   border: 1px solid #c8c8cc; border-radius: 3px;
 }
 
-/* Search page (/search, search/search_epoch3.html). */
-.boat-rudder-search { max-width: 760px; margin: 40px auto; }
+/* Search form and summary (/search and /content: search/search_epoch3.html,
+   content/content_epoch3.html, inside the blog list's container). */
 .boat-rudder-search__form { display: flex; gap: 8px; margin: 16px 0; }
 .boat-rudder-search__input {
   flex: 1; min-width: 0; padding: 8px 10px; font: inherit;
@@ -1048,34 +1089,14 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
   border: none; border-radius: 3px;
 }
 .boat-rudder-search__summary { color: #5f5f66; }
-.boat-rudder-search__results { list-style: none; margin: 0; padding: 0; }
-.boat-rudder-search-result {
-  padding: 14px 0; border-bottom: 1px solid var(--br-color-table-border, #d6d6d8);
-  display: flex; gap: 14px; align-items: flex-start;
-}
-/* The entry's picture, left of the text (search/search-image_epoch3.html). */
-.boat-rudder-search-result__image {
-  flex-shrink: 0; width: 120px; height: 90px;
-  background-size: cover; background-position: center;
-  border: 1px solid var(--br-color-blog-list-item-border, #0009ac);
-}
-.boat-rudder-search-result__body { min-width: 0; }
-@media (max-width: 599px) {
-  .boat-rudder-search-result__image { width: 80px; height: 60px; }
-}
-.boat-rudder-search-result__title { font-size: 1.15em; font-weight: bold; }
-.boat-rudder-search-result__meta {
-  margin: 2px 0 6px; font-size: 0.85em;
-  color: var(--br-color-blog-list-item-date, #5f5f66);
-}
-.boat-rudder-search-result__snippet { margin: 0; }
+/* The match, in a result card's text. */
 .boat-rudder-search-result__mark {
   background: none; font-weight: bold;
   color: var(--br-color-navbar-menu-active, #3800aa);
 }
 
 /* /content (content/content_epoch3.html): the search form, then the newest
-   news, blog posts and pages - each list in the search results' markup. */
+   news, blog posts and pages - each list in the blog list's cards. */
 .boat-rudder-content__section { margin: 28px 0 0; }
 .boat-rudder-content__heading { margin: 0 0 4px; }
 .boat-rudder-content__all { display: block; text-align: right; font-weight: bold; margin-top: 8px; }
@@ -1558,6 +1579,24 @@ a.boat-rudder-social-network img { border-radius: 4px; flex-shrink: 0; }
     padding-top: 56.25%;
     min-height: 0;
     margin-bottom: 20px;
+  }
+}
+
+@media (max-width: 599px) {
+  /* The compact card keeps its row: a small icon beside the text. */
+  .boat-rudder-home-blog-item.boat-rudder-home-blog-item--compact {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+  .boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__image {
+    width: 80px;
+    height: 60px;
+    min-height: 60px;
+    padding-top: 0;
+    margin-bottom: 0;
+  }
+  .boat-rudder-home-blog-item--compact .boat-rudder-home-blog-item__container {
+    margin-left: 12px;
   }
 }
 

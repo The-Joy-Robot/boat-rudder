@@ -589,6 +589,31 @@ static void send_or_error(void *ctx, char *response, const char *method, int epo
 // "[Draft]" in its title and kept out of any cache.
 // `extra_html` (may be NULL; always taken over) goes after the entry's own
 // content - a blog entry's comments section.
+// 1 if the signed-in visitor (request_user.h) could save `entry` in the
+// editor - can_edit_entry()'s rule without the Observador, who can open the
+// editor but save nothing: an Administrador, or an Autor on a blog entry they
+// created. serve_cms_entry() shows them an "Edit" button.
+static int request_user_may_edit_entry(const CmsEntry *entry) {
+    const char *user_id = request_user_id();
+    if (!user_id[0] || !entry->id || !entry->id[0]) return 0;
+    if (request_user_is_admin()) return 1;
+    return request_user_is_author() && strcmp(entry->type, "blog") == 0 &&
+           strcmp(entry->created_by, user_id) == 0;
+}
+
+// The "Edit" button over an entry (entry/entry-edit_epoch3.html, taking the
+// entry's id) - epoch 3 only, where the dashboard runs. "" when there is none
+// to show; NULL on failure.
+static char *entry_edit_button(const CmsEntry *entry, int epoch) {
+    if (epoch != EPOCH_MODERN || !request_user_may_edit_entry(entry)) return strdup("");
+    char *path = generate_url_theme("entry/entry-edit_epoch%d.html", epoch);
+    char *tpl  = path ? read_file_to_string(path) : NULL;
+    free(path);
+    char *html = tpl ? render_template(tpl, entry->id) : NULL;
+    free(tpl);
+    return html;
+}
+
 static void serve_cms_entry(void *ctx, const char *link, const char *expected_type,
                              const char *lang, const char *method, int epoch,
                              char *category_menu_html, int include_drafts, char *extra_html) {
@@ -630,8 +655,19 @@ static void serve_cms_entry(void *ctx, const char *link, const char *expected_ty
         int draft = !entry.enabled;
         char *title   = draft ? render_template("[Draft] %s", entry.header_title)
                               : strdup(entry.header_title);
+        // The entry's author (or an Administrador) gets an "Edit" button to
+        // the entry editor; that page is theirs alone, so it isn't cached.
+        char *edit_html = entry_edit_button(&entry, epoch);
+        int personal = edit_html && edit_html[0];
         char *content = entry_page(&entry, epoch);
         cms_entry_free(&entry);
+        if (content && personal) {
+            char *with_edit = str_append(edit_html, content);
+            free(content);
+            content = with_edit;
+            edit_html = NULL; // str_append() took it over
+        }
+        free(edit_html);
         if (content && extra_html && extra_html[0]) content = str_append(content, extra_html);
         free(extra_html);
         extra_html = NULL;
@@ -644,7 +680,7 @@ static void serve_cms_entry(void *ctx, const char *link, const char *expected_ty
             free(content);
             free(category_menu_html);
         }
-        char *response = body ? build_epoch_response(body, draft ? "Cache-Control: no-store\r\n" : "",
+        char *response = body ? build_epoch_response(body, draft || personal ? "Cache-Control: no-store\r\n" : "",
                                                       epoch) : NULL;
         free(title);
         free(body);
@@ -3436,7 +3472,11 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 char query[512] = "";
                 if (raw_q && strlen(raw_q) < sizeof(query)) url_decode(query, raw_q);
                 char *content = search_page(epoch, query);
-                char *body    = content ? buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Search", content, "/search") : NULL;
+                // Epochs 1-3 show it like the blog list, in its full-width layout.
+                char *body    = !content ? NULL
+                              : epoch >= EPOCH_EARLY
+                              ? buildBlogListWebSiteAtUrl(epoch, "{{SITE_NAME}} - Search", content, "/search", NULL)
+                              : buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Search", content, "/search");
                 char *response = body ? build_epoch_response(body, "", epoch) : NULL;
                 free(body);
                 send_or_error(ctx, response, req.method, epoch);
@@ -3446,7 +3486,10 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 // news, blog posts and pages (see content_page.h).
                 int epoch = resolve_epoch(&req);
                 char *content = content_page(epoch, content_lang);
-                char *body    = content ? buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Content", content, "/content") : NULL;
+                char *body    = !content ? NULL
+                              : epoch >= EPOCH_EARLY
+                              ? buildBlogListWebSiteAtUrl(epoch, "{{SITE_NAME}} - Content", content, "/content", NULL)
+                              : buildPageWebSiteAtUrl(epoch, "{{SITE_NAME}} - Content", content, "/content");
                 char *response = body ? build_epoch_response(body, "", epoch) : NULL;
                 free(body);
                 send_or_error(ctx, response, req.method, epoch);

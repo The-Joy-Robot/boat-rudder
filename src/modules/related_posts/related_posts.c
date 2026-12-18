@@ -65,7 +65,7 @@ char *related_posts_render(const char *extra_data, const RelatedPostsContext *ct
     size_t count = 0;
     if (chosen > 0) {
         const char *id_ptrs[RELATED_POSTS_MAX] = { ids[0], ids[1] };
-        cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, &items, &count);
+        cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, false, &items, &count);
     } else if (ctx) {
         cms_get_latest_related_entry(request_lang(), ctx->entry_id, ctx->category_ids,
                                      ctx->category_count, &items, &count);
@@ -112,7 +112,9 @@ char *related_posts_lookup_json(const char *query, char *ids_csv, const char *ex
     if (ids_csv && ids_csv[0]) {
         const char *ids[ENTRY_INDEX_MAX];
         size_t id_count = related_ids_split_csv(ids_csv, ids, ENTRY_INDEX_MAX);
-        cms_get_blog_entries_by_ids(request_lang(), ids, id_count, &items, &count);
+        // The titles of what a block already holds: pages included, or the
+        // editor would drop the pages of an entry-index (the docs' indexes).
+        cms_get_blog_entries_by_ids(request_lang(), ids, id_count, true, &items, &count);
     } else {
         cms_find_blog_entries_by_title(query, request_lang(), exclude_id, RELATED_LOOKUP_LIMIT,
                                        &items, &count);

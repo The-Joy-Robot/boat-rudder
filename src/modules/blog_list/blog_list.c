@@ -40,96 +40,147 @@ char *blog_list_thumb_url(const char *image_url, int epoch) {
     return thumb;
 }
 
-// `show_item_color` only matters on epoch 2: false drops the item <table>'s
-// bgcolor (see cms_get_theme_home_blog_item_color_shown()).
-static char *render_item(const CmsBlogListItem *item, const char *item_tpl, int epoch,
-                         bool show_item_color) {
-    char *categories_html = category_tags_render_list(item->category_links, item->category_names,
-                                                       item->category_count, epoch);
-    if (!categories_html) return NULL;
+// One card's look for an epoch: its template (and the one for an entry
+// without a picture), and on epoch 2 the item background and whether the
+// theme shows the item color. Loaded once per list, used for every card.
+struct BlogCardStyle {
+    int   epoch;
+    char *item_tpl;
+    char *noimage_tpl;      // epochs 1-3: home-blog-item-noimage_epoch<N>.html
+    char *compact_tpl;      // epoch 3: home-blog-item-compact_epoch3.html
+    char *compact_noimage_tpl; // epoch 3: home-blog-item-compact-noimage_epoch3.html
+    char *item_bg;          // epoch 2: the customizer's item background, or NULL
+    bool  show_item_color;  // epoch 2: false drops the item <table>'s bgcolor
+    char *separator;        // epoch 1: between the byline's parts (" - ")
+};
+
+static char *set_table_background(char *html, const char *url);
+static char *epoch2_image_url(char *file);
+
+BlogCardStyle *blog_card_style_new(int epoch) {
+    BlogCardStyle *s = calloc(1, sizeof(*s));
+    if (!s) return NULL;
+    s->epoch = epoch;
+    s->item_tpl = load_template("home-blog/home-blog-item_epoch%d.html", epoch);
+    s->noimage_tpl = epoch >= EPOCH_EARLY
+        ? load_template("home-blog/home-blog-item-noimage_epoch%d.html", epoch) : NULL;
+    if (epoch == EPOCH_MODERN) {
+        s->compact_tpl = load_template("home-blog/home-blog-item-compact_epoch%d.html", epoch);
+        s->compact_noimage_tpl =
+            load_template("home-blog/home-blog-item-compact-noimage_epoch%d.html", epoch);
+    }
+    s->item_bg = epoch == EPOCH_MIDDLE
+        ? epoch2_image_url(cms_get_theme_home_blog_item_background(request_theme(), EPOCH_MIDDLE))
+        : NULL;
+    s->show_item_color = cms_get_theme_home_blog_item_color_shown(request_theme(), epoch);
+    s->separator = epoch == EPOCH_EARLY
+        ? load_template("home-blog/home-blog-byline-separator_epoch%d.html", epoch) : NULL;
+    if (!s->item_tpl || (epoch >= EPOCH_EARLY && !s->noimage_tpl) ||
+        (epoch == EPOCH_EARLY && !s->separator) ||
+        (epoch == EPOCH_MODERN && (!s->compact_tpl || !s->compact_noimage_tpl))) {
+        blog_card_style_free(s);
+        return NULL;
+    }
+    return s;
+}
+
+void blog_card_style_free(BlogCardStyle *s) {
+    if (!s) return;
+    free(s->item_tpl);
+    free(s->noimage_tpl);
+    free(s->compact_tpl);
+    free(s->compact_noimage_tpl);
+    free(s->item_bg);
+    free(s->separator);
+    free(s);
+}
+
+char *blog_card_render(const BlogCardStyle *s, const BlogCard *c) {
+    const char *author = c->author ? c->author : "";
+    const char *middle = c->middle_html ? c->middle_html : "";
+    const char *date   = c->date ? c->date : "";
+
+    // Text-only and WML, like render_image()'s epoch <= EPOCH_PRESTANDARD
+    // branch: no thumbnail, but still a real link to the article and a byline.
+    if (s->epoch < EPOCH_EARLY)
+        return render_template(s->item_tpl, c->url, c->title, c->text, author, middle, date);
+
+    bool has_image = c->image_url && c->image_url[0];
+    const char *tpl = has_image ? s->item_tpl : s->noimage_tpl;
+    if (s->epoch == EPOCH_MODERN && c->compact)
+        tpl = has_image ? s->compact_tpl : s->compact_noimage_tpl;
+    char *thumb = has_image ? blog_list_thumb_url(c->image_url, s->epoch) : strdup("");
+    if (!thumb) return NULL;
 
     char *result;
-    if (epoch >= EPOCH_EARLY) {
-        char url[512];
-        entry_url(url, sizeof(url), item->type, item->link);
-        char *link_url = strdup(url);
-        char *thumb = blog_list_thumb_url(item->header_image_url, epoch);
-
-        if (epoch == EPOCH_MODERN) {
-            // home-blog-item_epoch3.html carries its own color via CSS
-            // classes (boat-rudder-home-blog-item__byline-owner etc.) -
-            // no color arguments to insert. Unlike epoch 2's item template,
-            // this one addresses its %s slots sequentially, not by %N$s
-            // position, so passing the epoch 1/2 color arguments here would
-            // shift every slot after them - not merely "extra, ignored"
-            // varargs - and print a hex string where the author name goes.
-            result = (link_url && thumb)
-                ? render_template(item_tpl, thumb, link_url, item->header_title,
-                                   item->header_summary,
-                                   item->header_hide_author ? "" : item->header_author,
-                                   categories_html, item->header_date)
-                : NULL;
-        } else {
-            // Epoch 1/2 have no CSS custom properties (epoch 1: no CSS at
-            // all; epoch 2's inline <style> predates CSS3 variables), so
-            // the theme's colors go straight into <font color>/bordercolor
-            // attributes as %s substitutions instead. See
-            // develop_docs/plans/theme-system-plan.md's epoch 1/2 analysis.
-            CmsThemeColors retro;
-            cms_get_theme_colors(request_theme(), &retro);
-
-            // blog_list_item_background may carry an alpha byte for epoch
-            // 3's CSS background-color; a plain HTML bgcolor attribute has
-            // no notion of one (see cms_themes.h's own doc comment on that
-            // field, and the table block's identical fix), so this strips
-            // it down to the opaque "#rrggbb" before using it as one -
-            // replacing the item card's own background GIF, which Netscape
-            // 4 redraws slowly and which repeated once per item (up to
-            // HOME_BLOG_LIMIT of them) on the home page compounded that.
-            // Under an item background image (set_table_background()), the
-            // image paints over this color; where the image is transparent
-            // the color shows, unless the theme hides it - then the
-            // attribute is dropped below rather than left empty, which some
-            // browsers of the era read as black.
-            char item_bg[8];
-            int unused_alpha;
-            cms_split_hex_alpha(retro.blog_list_item_background, item_bg, &unused_alpha);
-
-            result = (link_url && thumb)
-                ? render_template(item_tpl, thumb, link_url, item->header_title,
-                                   item->header_summary,
-                                   retro.blog_list_item_author,
-                                   item->header_hide_author ? "" : item->header_author,
-                                   categories_html,
-                                   retro.blog_list_item_date, item->header_date,
-                                   retro.blog_list_item_border, show_item_color ? item_bg : "")
-                : NULL;
-            if (result && !show_item_color) {
-                char *stripped = str_replace_first(result, " bgcolor=\"\"", "");
-                free(result);
-                result = stripped;
-            }
-        }
-        free(thumb);
-        free(link_url);
+    if (s->epoch == EPOCH_MODERN) {
+        // home-blog-item_epoch3.html carries its own color via CSS
+        // classes (boat-rudder-home-blog-item__byline-owner etc.) -
+        // no color arguments to insert, so it takes 7 arguments, not
+        // epoch 1/2's 13. The compact templates use only the first 4.
+        result = render_template(tpl, thumb, c->url, c->title, c->text, author, middle, date);
     } else {
-        // Text-only and WML, like render_image()'s epoch <= EPOCH_PRESTANDARD
-        // branch: no thumbnail, but still a real link to the article and a
-        // byline - a title with nothing to click and no author was just a
-        // template that had never been given the arguments to draw them,
-        // not a deliberate restriction for either epoch.
-        char url[512];
-        entry_url(url, sizeof(url), item->type, item->link);
-        char *link_url = strdup(url);
-        result = link_url
-            ? render_template(item_tpl, link_url, item->header_title,
-                               item->header_summary,
-                               item->header_hide_author ? "" : item->header_author,
-                               categories_html, item->header_date)
-            : NULL;
-        free(link_url);
-    }
+        // Epoch 1/2 have no CSS custom properties (epoch 1: no CSS at
+        // all; epoch 2's inline <style> predates CSS3 variables), so
+        // the theme's colors go straight into <font color>/bordercolor
+        // attributes as %s substitutions instead. See
+        // develop_docs/plans/theme-system-plan.md's epoch 1/2 analysis.
+        CmsThemeColors retro;
+        cms_get_theme_colors(request_theme(), &retro);
 
+        // blog_list_item_background may carry an alpha byte for epoch
+        // 3's CSS background-color; a plain HTML bgcolor attribute has
+        // no notion of one (see cms_themes.h's own doc comment on that
+        // field, and the table block's identical fix), so this strips
+        // it down to the opaque "#rrggbb" before using it as one -
+        // replacing the item card's own background GIF, which Netscape
+        // 4 redraws slowly and which repeated once per item (up to
+        // HOME_BLOG_LIMIT of them) on the home page compounded that.
+        // Under an item background image (set_table_background()), the
+        // image paints over this color; where the image is transparent
+        // the color shows, unless the theme hides it - then the
+        // attribute is dropped below rather than left empty, which some
+        // browsers of the era read as black.
+        char item_bg[8];
+        int unused_alpha;
+        cms_split_hex_alpha(retro.blog_list_item_background, item_bg, &unused_alpha);
+
+        // Epoch 1 writes its byline as "author - categories - date": a
+        // separator only between two parts that are there, so a hidden
+        // author or an undated page leaves no stray dash.
+        const char *sep = s->separator ? s->separator : "";
+        const char *sep1 = author[0] && (middle[0] || date[0]) ? sep : "";
+        const char *sep2 = middle[0] && date[0] ? sep : "";
+        result = render_template(tpl, thumb, c->url, c->title, c->text,
+                                 retro.blog_list_item_author, author, middle,
+                                 retro.blog_list_item_date, date,
+                                 retro.blog_list_item_border, s->show_item_color ? item_bg : "",
+                                 sep1, sep2);
+        if (result && !s->show_item_color) {
+            char *stripped = str_replace_first(result, " bgcolor=\"\"", "");
+            free(result);
+            result = stripped;
+        }
+        if (result && s->item_bg) result = set_table_background(result, s->item_bg);
+    }
+    free(thumb);
+    return result;
+}
+
+// A blog entry's card: its own link, picture, title, summary and byline.
+static char *render_item(const CmsBlogListItem *item, const BlogCardStyle *style) {
+    char *categories_html = category_tags_render_list(item->category_links, item->category_names,
+                                                       item->category_count, style->epoch);
+    if (!categories_html) return NULL;
+
+    char url[512];
+    entry_url(url, sizeof(url), item->type, item->link);
+    BlogCard card = {
+        .url = url, .image_url = item->header_image_url, .title = item->header_title,
+        .text = item->header_summary, .author = item->header_hide_author ? "" : item->header_author,
+        .middle_html = categories_html, .date = item->header_date,
+    };
+    char *result = blog_card_render(style, &card);
     free(categories_html);
     return result;
 }
@@ -264,19 +315,44 @@ static char *render_pager(int epoch, const char *base_url, int page, int pages) 
 // `content_fmt` replaces home-blog/home-blog_epoch<N>.html as the list's
 // container (NULL keeps it); such a container gets no epoch 2 background -
 // the one around it paints it (see blog_list_background_attr()).
+// The list's container (`content_tpl`: heading, then `body`) - with the
+// theme's text color on epoch 1, and on epoch 2 its background image when
+// `list_background` (not beside the news, where the columns paint it).
+static char *frame(int epoch, const char *content_tpl, const char *heading, const char *body,
+                   bool list_background) {
+    char *result;
+    if (epoch == EPOCH_EARLY) {
+        // No stylesheet on epoch 1, so the heading's color is a real attribute.
+        CmsThemeColors colors;
+        cms_get_theme_colors(request_theme(), &colors);
+        result = render_template(content_tpl, colors.home_content_text, heading, body);
+    } else {
+        result = render_template(content_tpl, heading, body);
+    }
+    if (result && epoch == EPOCH_MIDDLE && list_background) {
+        char *list_bg = epoch2_image_url(cms_get_theme_home_blog_background(request_theme(), EPOCH_MIDDLE));
+        if (list_bg) result = set_table_background(result, list_bg);
+        free(list_bg);
+    }
+    return result;
+}
+
+char *blog_list_frame(int epoch, const char *heading, const char *body) {
+    char *tpl = load_template("home-blog/home-blog_epoch%d.html", epoch);
+    char *result = tpl ? frame(epoch, tpl, heading, body, true) : NULL;
+    free(tpl);
+    return result;
+}
+
 static char *render_list(int epoch, const char *lang, const EntrySection *section, const char *heading,
                           int limit, const char *category_id_hex,
                           const char *base_url, int page, int *found, const char *more_url,
                           const char *content_fmt) {
-    char *item_path    = generate_url_theme("home-blog/home-blog-item_epoch%d.html", epoch);
     char *content_path = generate_url_theme(content_fmt ? content_fmt : "home-blog/home-blog_epoch%d.html",
                                             epoch);
-
-    char *item_tpl    = item_path    ? read_file_to_string(item_path)    : NULL;
     char *content_tpl = content_path ? read_file_to_string(content_path) : NULL;
-
-    free(item_path);
     free(content_path);
+    BlogCardStyle *style = blog_card_style_new(epoch);
 
     char *items  = NULL;
     char *result = NULL;
@@ -287,7 +363,7 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
     CmsBlogListItem *entries     = NULL;
     size_t           entry_count = 0;
 
-    if (!item_tpl || !content_tpl) goto cleanup;
+    if (!style || !content_tpl) goto cleanup;
 
     int pages = 1;
     if (base_url) {
@@ -318,18 +394,12 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
                                           : empty_tpl;
         if (needs_color) free(empty_tpl);
     } else {
-        char *item_bg = epoch == EPOCH_MIDDLE
-            ? epoch2_image_url(cms_get_theme_home_blog_item_background(request_theme(), EPOCH_MIDDLE))
-            : NULL;
-        bool show_item_color = cms_get_theme_home_blog_item_color_shown(request_theme(), epoch);
         items = strdup("");
         for (size_t i = 0; items && i < entry_count; i++) {
-            char *item = render_item(&entries[i], item_tpl, epoch, show_item_color);
-            if (item && item_bg) item = set_table_background(item, item_bg);
+            char *item = render_item(&entries[i], style);
             items = item ? str_append(items, item) : NULL;
             free(item);
         }
-        free(item_bg);
         if (items && base_url) {
             pager = render_pager(epoch, base_url, page, pages);
             items = pager ? str_append(items, pager) : NULL;
@@ -342,21 +412,12 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
         }
     }
 
-    if (items) {
-        result = needs_color
-            ? render_template(content_tpl, colors.home_content_text, heading, items)
-            : render_template(content_tpl, heading, items);
-    }
-    if (result && epoch == EPOCH_MIDDLE && !content_fmt) {
-        char *list_bg = epoch2_image_url(cms_get_theme_home_blog_background(request_theme(), EPOCH_MIDDLE));
-        if (list_bg) result = set_table_background(result, list_bg);
-        free(list_bg);
-    }
+    if (items) result = frame(epoch, content_tpl, heading, items, !content_fmt);
 
 cleanup:
     free(pager);
     cms_blog_list_free(entries, entry_count);
-    free(item_tpl);
+    blog_card_style_free(style);
     free(content_tpl);
     free(items);
     return result;

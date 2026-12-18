@@ -1,12 +1,12 @@
-      <tr>
+      <tr data-entry-row>
         <td class="boat-rudder-dashboard__thumb-cell"><img class="boat-rudder-dashboard__thumb" src="%s" alt=""></td>
         <td class="boat-rudder-dashboard__entry-cell">
-          <div class="boat-rudder-dashboard__entry-title"><a href="/dashboard/entries/%s/edit">%s</a>%s <span class="boat-rudder-dashboard__badge boat-rudder-badge">%s</span></div>
-          <div class="boat-rudder-dashboard__entry-summary boat-rudder-dashboard__clamp">%s</div>
+          <div class="boat-rudder-dashboard__entry-title"><a href="/dashboard/entries/%s/edit" data-col="title">%s</a>%s <span class="boat-rudder-dashboard__badge boat-rudder-badge" data-col="type">%s</span></div>
+          <div class="boat-rudder-dashboard__entry-summary boat-rudder-dashboard__clamp" data-col="summary">%s</div>
         </td>
-        <td>%s</td>
-        <td class="boat-rudder-dashboard__nowrap">%s</td>
-        <td class="boat-rudder-dashboard__categories">%s</td>
+        <td data-col="author">%s</td>
+        <td class="boat-rudder-dashboard__nowrap" data-col="date">%s</td>
+        <td class="boat-rudder-dashboard__categories" data-col="categories">%s</td>
         <td>
           <div class="boat-rudder-dashboard__row-actions">
             <a class="boat-rudder-btn boat-rudder-btn--sm" href="/dashboard/entries/%s/edit" title="Edit">

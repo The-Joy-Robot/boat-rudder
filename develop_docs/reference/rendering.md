@@ -340,6 +340,9 @@ http_router.c  (route == "/page/<link>" or "/blog/<link>")
   │     │     same lang resolution, plus a parallel category_links[] of
   │     │     "/blog/category/<slugify(name)>" URLs; no categories -> category_count == 0
   │     │
+  │     ├─ entry_edit_button(&entry, epoch)            (epoch 3, editors only - see "Edit button")
+  │     │     entry/entry-edit_epoch3.html, prepended to the content
+  │     │
   │     ├─ entry_page(&entry, epoch)                   ── src/modules/entry_page/entry_page.c
   │     │     │  Note: the header (image, title, summary) is NOT rendered here -
   │     │     │  it is used only for the blog/home listing thumbnails.
@@ -356,7 +359,7 @@ http_router.c  (route == "/page/<link>" or "/blog/<link>")
   │           current_url = "/blog" for blog entries, "/page/<link>" for pages
   │           uses page/page-entry_epoch{2,3}.html, falling back to page_epoch<N>.html
   │
-  └─ build_epoch_response(body, draft ? "Cache-Control: no-store" : "", epoch)
+  └─ build_epoch_response(body, draft || edit button ? "Cache-Control: no-store" : "", epoch)
 ```
 
 **Drafts.** An entry with `enabled: false` is a draft. Anonymous visitors get `404`. A visitor
@@ -364,6 +367,14 @@ holding any valid dashboard session (`viewer_can_preview_drafts()`) gets the pag
 `[Draft] …` and sent with `Cache-Control: no-store`, so authors can preview from the editor
 through the real public URL. Draft entries never appear in the home or `/blog` listings
 (those still filter on `enabled: true`).
+
+**Edit button.** On epoch 3, a signed-in visitor who could save the entry in the editor sees an
+"Edit" button over it (`entry/entry-edit_epoch3.html`, taking the entry's id) linking to
+`/dashboard/entries/<id>/edit`. `request_user_may_edit_entry()` (http_router.c) follows the
+editor's own `can_edit_entry()` rule minus the Observador, who can open the editor but save
+nothing: an Administrador on any entry, an Autor on a blog entry whose `created_by` is theirs
+(`CmsEntry.created_by`, `request_user_id()`). That page is personal, so it goes out with
+`Cache-Control: no-store`, like a draft.
 
 `cms_get_entry_by_link()`'s query has no `type` filter; `serve_cms_entry()` 404s unless `entries.type` matches the route's `expected_type` -
 `"page"` for `/page/<link>`, `"blog"` for `/blog/<link>`. This keeps a single canonical URL per
@@ -1133,11 +1144,17 @@ which is what epoch 0 used to do.
 every epoch: a search form that submits to `/search` (the same hidden fields as the search page's
 own, `search_hidden_fields()`), then - one under the other - the newest `CONTENT_LIST_LIMIT` (5)
 **News**, **Blog** posts and **Pages**, newest `header.date` first (`cms_get_blog_entries()` for
-each type). Each row is a search result's own `search/search-item_epoch<N>.html`: link, title, the
-date ("Page" for a page), the summary cut to 160 bytes by `text_excerpt()` (WML leaves it out),
-escaped with `search_escape()`, and the entry's picture on its left when it has one
-(`search_result_image()`, as in the search results). News and blog end with "View all" to their listing; pages have
-no listing. The home page's own entry (`/`) and the maintenance page
+each type). On epochs 1-3 it looks like the blog list: each entry is the blog's own card
+(`blog_card_render()`, `home-blog/home-blog-item_epoch<N>.html` - or `home-blog-item-noimage`
+for an entry without a picture) with the summary cut to 160 bytes by `text_excerpt()` and a byline
+of author, categories and date (a page shows neither, nor its type). On epoch 3 a page takes
+the compact card instead (`BlogCard.compact`: `home-blog-item-compact_epoch3.html`, or
+`home-blog-item-compact-noimage` - a 120x90 picture, 80x60 on narrow screens, no byline, less
+padding), since a page has nothing for the byline; the whole sits in the blog's
+container under a "Content" heading (`blog_list_frame()`), in the full-width blog layout
+(`buildBlogListWebSiteAtUrl()`). On epochs 0 and -1 each row is `search/search-item_epoch<N>.html`
+(link, title, the date - nothing for a page -, the summary - WML leaves it out). Text is escaped with
+`search_escape()`. News and blog end with "View all" to their listing; pages have no listing. The home page's own entry (`/`) and the maintenance page
 (`site_settings.under_construction_page`) are not listed; a kind with nothing published shows no
 list. Like `/search` it is site content, so maintenance mode stands in for it. Templates:
 `content/` ([templates-catalog.md](templates-catalog.md)); a menu item pointing at `/content` is
@@ -1208,10 +1225,13 @@ would (`cms_get_entry_by_link()`), rich text reduced to plain text (tags dropped
 decoded), and kept only if the query is really there - so `<span` never matches markup. The
 first place it appears gives the excerpt: about 70 bytes before and 110 after, cut on words,
 the match wrapped in `search-mark_epoch<N>.html`. At most 30 results. A page whose `link` is `/`
-(the home entry) links to `/`. Each result shows the entry's
-picture (`header.image_url`) at its left when it has one - `search_result_image()`,
-`search/search-image_epoch<N>.html`: the `_small` variant on epoch 3, the `_micro` GIF the blog
-cards use on epochs 1-2, none on epoch 0 and WML.
+(the home entry) links to `/`. On epochs 1-3 the page looks like the blog list, as `/content`
+does: each result is the blog's card (`blog_card_render()`) - the entry's picture
+(`header.image_url`; `home-blog-item-noimage` without one), the title, the text around the
+match, and "Blog"/"News" with the date in the byline (nothing for a page; on epoch 3 a page takes
+the compact card, as in `/content`) - in the blog's container under a
+"Search" heading, in the full-width blog layout. On epochs 0 and -1 a result is
+`search/search-item_epoch<N>.html`, with no picture.
 
 **Forms on old browsers**: pages for epoch 0/1 and WML go out in ISO-8859-1, so their forms
 come back in it; a query that isn't valid UTF-8 is read as Latin-1. A form's `action` isn't

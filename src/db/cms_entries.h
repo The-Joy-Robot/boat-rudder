@@ -40,6 +40,8 @@ typedef struct {
     char *link;
     char *type; // "page" | "blog" | ...
     bool  enabled; // false = a draft (only ever returned with include_drafts)
+    char  created_by[25]; // entries.created_by as 24-char hex (who may edit it), "" if absent;
+                          // filled by cms_get_entry_by_link() only
 
     char *header_image_url;
     char *header_title;
@@ -152,8 +154,10 @@ void cms_get_latest_related_entry(const char *lang, const char *exclude_id_hex,
                                   CmsBlogListItem **out, size_t *out_count);
 
 // The published blog and news entries among `ids`, in the order of `ids`, with
-// one query: one that is gone, a draft or a page is left out.
+// one query: one that is gone or a draft is left out, and so is a page unless
+// `include_pages` (an entry-index block may list pages; related posts may not).
 void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_t id_count,
+                                 bool include_pages,
                                  CmsBlogListItem **out, size_t *out_count);
 
 // Published blog and news entries whose title contains `query` (a literal,

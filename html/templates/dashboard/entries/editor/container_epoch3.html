@@ -3,7 +3,7 @@
   <!-- Fixed top bar -->
   <div class="boat-rudder-entry-editor__topbar">
     <div class="boat-rudder-entry-editor__topbar-left">
-      <a href="/dashboard" class="boat-rudder-entry-editor__back boat-rudder-btn boat-rudder-btn--ghost boat-rudder-btn--sm" title="Dashboard">&lt;&lt;<span class="boat-rudder-entry-editor-context__label"> Dashboard</span></a>
+      <a href="/dashboard/entries" id="entry-editor-back" class="boat-rudder-entry-editor__back boat-rudder-btn boat-rudder-btn--ghost boat-rudder-btn--sm" title="Back to entries">&lt;&lt;<span class="boat-rudder-entry-editor-context__label"> Entries</span></a>
       <button class="boat-rudder-entry-editor__preview-btn boat-rudder-btn boat-rudder-btn--sm" onclick="openBlogPreview()" title="View post">&#128065;<span class="boat-rudder-entry-editor-context__label"> View post</span></button>
     </div>
     <div class="boat-rudder-entry-editor__topbar-center">
@@ -108,6 +108,17 @@
   </div>
 </article>
 <div id="modalContainer"></div>
+<script>
+// "<< Entries" returns to the list as it was left - its search, filters and
+// sort (saved by entries/list_epoch3.html for this tab).
+(function () {
+  try {
+    var list = sessionStorage.getItem('boatRudderEntriesList');
+    var back = document.getElementById('entry-editor-back');
+    if (back && list && list.indexOf('/dashboard/entries') === 0) back.setAttribute('href', list);
+  } catch (e) {}
+})();
+</script>
 
 <script>
 (function () {

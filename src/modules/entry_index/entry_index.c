@@ -57,7 +57,7 @@ char *entry_index_render(const char *extra_data, const char *entry_id, int epoch
 
     CmsBlogListItem *items = NULL;
     size_t count = 0;
-    cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, &items, &count);
+    cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, true, &items, &count);
     if (count == 0) return strdup("");
 
     char *block_tpl = load_template("elements/entry-index/entry-index_epoch%d.html", epoch);

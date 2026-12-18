@@ -297,6 +297,8 @@ int cms_get_entry_by_link(const char *link, const char *lang, int include_drafts
             ? strdup(bson_iter_utf8(&iter, NULL)) : strdup("");
         out->enabled = bson_iter_init_find(&iter, doc, "enabled") &&
                        BSON_ITER_HOLDS_BOOL(&iter) && bson_iter_bool(&iter);
+        if (bson_iter_init_find(&iter, doc, "created_by") && BSON_ITER_HOLDS_OID(&iter))
+            bson_oid_to_string(bson_iter_oid(&iter), out->created_by);
 
         parse_header(doc, lang, out);
         parse_categories(doc, lang, out);
@@ -622,13 +624,15 @@ void cms_get_latest_related_entry(const char *lang, const char *exclude_id_hex,
 }
 
 void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_t id_count,
+                                 bool include_pages,
                                  CmsBlogListItem **out, size_t *out_count) {
     *out = NULL;
     *out_count = 0;
     if (id_count == 0) return;
 
     bson_t *query = BCON_NEW("enabled", BCON_BOOL(true));
-    append_any_section(query);
+    // Pages: any type at all - the ids were chosen one by one.
+    if (!include_pages) append_any_section(query);
     bson_t id_filter, in;
     uint32_t added = 0;
     bson_append_document_begin(query, "_id", -1, &id_filter);

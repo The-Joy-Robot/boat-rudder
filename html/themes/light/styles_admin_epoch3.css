@@ -1826,6 +1826,173 @@ h2.boat-rudder-dashboard__options-title {
   background: transparent;
 }
 
+/* All entries (entries/list_epoch3.html): search, filters and the count,
+   over the table; the sortable column headings are buttons. */
+.boat-rudder-dashboard__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 4px;
+}
+
+.boat-rudder-dashboard__filters[hidden],
+.boat-rudder-dashboard__table tr[hidden] {
+  display: none;
+}
+
+.boat-rudder-dashboard__filters .boat-rudder-input {
+  width: auto;
+}
+
+.boat-rudder-dashboard__filters input[type="date"] {
+  color-scheme: light;
+}
+
+.boat-rudder-dashboard__filters .boat-rudder-dashboard__filter-search {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.boat-rudder-dashboard__filter-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--br-admin-font-sm);
+  color: var(--br-admin-text-muted);
+}
+
+.boat-rudder-dashboard__filter-count {
+  margin-left: auto;
+  font-size: var(--br-admin-font-sm);
+  color: var(--br-admin-text-muted);
+  white-space: nowrap;
+}
+
+.boat-rudder-dashboard__sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.boat-rudder-dashboard__sort:hover,
+th[aria-sort] > .boat-rudder-dashboard__sort {
+  color: var(--br-admin-text);
+}
+
+.boat-rudder-dashboard__sort:focus-visible {
+  outline: 2px solid var(--br-admin-accent);
+  outline-offset: 2px;
+}
+
+.boat-rudder-dashboard__sort:disabled {
+  cursor: default;
+}
+
+/* Up-down arrow on a column that can be sorted; up or down on the one that is. */
+.boat-rudder-dashboard__sort::after {
+  content: "\2195";
+  opacity: 0.4;
+}
+
+th[aria-sort="ascending"] > .boat-rudder-dashboard__sort::after {
+  content: "\2191";
+  opacity: 1;
+}
+
+th[aria-sort="descending"] > .boat-rudder-dashboard__sort::after {
+  content: "\2193";
+  opacity: 1;
+}
+
+.boat-rudder-dashboard__sort:disabled::after {
+  content: none;
+}
+
+/* Under the entries table: page size, then < 1 ... 4 5 6 ... 9 >. */
+.boat-rudder-dashboard__pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 20px;
+}
+
+.boat-rudder-dashboard__pager[hidden] {
+  display: none;
+}
+
+.boat-rudder-dashboard__pager-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--br-admin-font-sm);
+  color: var(--br-admin-text-muted);
+}
+
+.boat-rudder-dashboard__pager-size .boat-rudder-input {
+  width: auto;
+}
+
+.boat-rudder-dashboard__pager-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.boat-rudder-dashboard__pager-pages .boat-rudder-btn {
+  min-width: 32px;
+  justify-content: center;
+}
+
+.boat-rudder-dashboard__pager-pages .boat-rudder-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.boat-rudder-dashboard__pager-pages .boat-rudder-dashboard__pager-current:disabled {
+  opacity: 1;
+  color: var(--br-admin-on-accent);
+  background: var(--br-admin-accent);
+  border-color: var(--br-admin-accent);
+}
+
+.boat-rudder-dashboard__pager-gap {
+  padding: 0 4px;
+  color: var(--br-admin-text-muted);
+}
+
+@media (max-width: 599px) {
+  .boat-rudder-dashboard__filters .boat-rudder-dashboard__filter-search {
+    flex-basis: 100%;
+  }
+
+  .boat-rudder-dashboard__filters select,
+  .boat-rudder-dashboard__filter-date {
+    flex: 1 1 40%;
+  }
+
+  .boat-rudder-dashboard__filter-date .boat-rudder-input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .boat-rudder-dashboard__filter-count {
+    margin-left: 0;
+  }
+}
+
 /* "Dashboard / Site settings / Themes" above a maintainer page's <h1>:
    the ancestors only, every one a link - the <h1> is the current page. */
 .boat-rudder-dashboard__breadcrumb ol {

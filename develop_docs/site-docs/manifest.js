@@ -124,6 +124,22 @@ var MANIFEST = {
     // guide: which guide the page belongs to. title and summary: the page's
     // header, its index line and its neighbors' previous / next links.
     pages: {},
+
+    // Pages with an icon (header.image_url): the picture beside them in the
+    // guide indexes, /content and search results. Drawn in covers/icons.py,
+    // rendered into the Docs media folder by covers/render.py as
+    // icon-<link>.jpg (iconUrl() in lib.js).
+    covers: [
+        "documentation", "docs-guide", "docs-dev", "docs-what-is", "docs-visitors",
+        "docs-dashboard", "docs-entries", "docs-entry-editor", "docs-block-types",
+        "docs-translation", "docs-media", "docs-maintainers", "docs-comments", "docs-customize",
+        "docs-epoch-preview", "docs-users", "docs-analytics", "docs-updates", "docs-faq",
+        "docs-requirements", "docs-quick-start", "docs-build-run", "docs-configuration", "docs-tls",
+        "docs-mongodb", "docs-architecture", "docs-request-lifecycle", "docs-epochs",
+        "docs-content-model", "docs-templates", "docs-wap-gateway", "docs-retro-features",
+        "docs-source-map", "docs-style-guide", "docs-add-block-type", "docs-add-route",
+        "docs-theming", "docs-extensions", "docs-routes", "docs-collections", "docs-roadmap",
+    ],
 };
 
 function M(link, guide, title, summary) {

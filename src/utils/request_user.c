@@ -6,6 +6,7 @@
 
 // Per-thread, per-request. See request_user.h for why this is not a parameter.
 static __thread char current_user_name[128] = "";
+static __thread char current_user_id[USER_ID_HEX_BUF_SIZE] = "";
 static __thread char current_csrf_token[CSRF_TOKEN_BUF_SIZE] = "";
 static __thread int  current_read_only = 0;
 static __thread int  current_is_admin = 0;
@@ -13,6 +14,7 @@ static __thread int  current_is_author = 0;
 
 void request_user_set(const char *cookie_header) {
     current_user_name[0] = '\0';
+    current_user_id[0] = '\0';
     current_csrf_token[0] = '\0';
     current_read_only = 0;
     current_is_admin = 0;
@@ -20,6 +22,7 @@ void request_user_set(const char *cookie_header) {
 
     char user_id[USER_ID_HEX_BUF_SIZE];
     if (validate_session_cookie(cookie_header, user_id) != 1) return;
+    memcpy(current_user_id, user_id, sizeof(current_user_id));
 
     char session_token[SESSION_TOKEN_BUF_SIZE];
     if (extract_session_token(cookie_header, session_token, sizeof(session_token)))
@@ -50,6 +53,10 @@ void request_user_set(const char *cookie_header) {
 
 const char *request_user_name(void) {
     return current_user_name;
+}
+
+const char *request_user_id(void) {
+    return current_user_id;
 }
 
 const char *request_csrf_token(void) {
