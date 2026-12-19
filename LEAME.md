@@ -188,4 +188,4 @@ MIT. Consulta [LICENCIA](LICENCIA).
 ## Contacto
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

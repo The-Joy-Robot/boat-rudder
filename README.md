@@ -182,4 +182,4 @@ MIT. See [LICENSE](LICENSE).
 ## Contact
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com
