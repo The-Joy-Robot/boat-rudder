@@ -4,7 +4,7 @@ All notable changes to Boat Rudder, newest first. Each `## vX.Y.Z` section is on
 `scripts/release.sh` publishes it as that release's notes on GitHub, and the dashboard's
 Updates page shows them. Changes not released yet go under `## Unreleased
 
-## Unreleased
+## v0.0.9
 
 ### News
 
@@ -25,9 +25,8 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   news is hidden; *Classic* stays the default, unchanged.
 - `/content`: everything the site publishes in one place - a search form (to `/search`) and the
   newest five news, blog posts and pages, one list under the other, with "View all" to the news
-  and the blog, each row with the entry's picture on its left. Every epoch; add it to the menu
-  from the menu admin.
-- Search results show each entry's picture on their left (epochs 1-3).
+  and the blog, each entry as the blog list's card (epochs 1-3; text and WAP get plain rows). Add
+  it to the menu from the menu admin.
 - *Home news* in the theme customizer: the "Previous news" column's own background color (with
   opacity), border color and background image, for epochs 2 and 3, like *Home blog*'s. Until a
   theme saves them, the column keeps the blog cards' background and border it had.
@@ -46,6 +45,19 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 - An empty listing says "No entries found" (was "No blog entries found").
 - The entry *Type* sent by the editor is checked: anything but page, blog or news is stored as a
   page.
+- Search results look like the blog list, each with its entry's picture (epochs 1-3).
+- An entry without a picture gets a card of its own, with no empty space for one.
+
+### Entries
+
+**Added**
+- *Dashboard → Entries* has a search box, filters by type, category and date, sortable columns
+  and pages. Coming back from the editor restores the list as it was left.
+- An *Edit* button over a published entry, for whoever may edit it: an Administrador, or the
+  Autor of that blog post (epoch 3).
+
+**Changed**
+- The article index block can list pages too.
 
 ### Entry editor
 
@@ -60,6 +72,10 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 
 ### Media library
 
+**Added**
+- *Use this image* in the media picker's photo viewer: takes the picture on screen without
+  closing the viewer to select it first.
+
 **Fixed**
 - An Administrador editing another author's entry can upload images from the media picker while
   it shows that author's directory: the upload used to be refused (`403`). The file goes to that
@@ -73,6 +89,10 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   content"). It is now a WML deck with the QR code as a WBMP picture.
 - The stored QR codes of galleries and images follow `public_url`: after changing it, new ones
   are made instead of showing those with the old address.
+
+### Gallery
+
+**Fixed**
 - The gallery page (`/gallery/<id>`) no longer leaks its HTML on every visit, on any epoch.
 
 ## v0.0.8
