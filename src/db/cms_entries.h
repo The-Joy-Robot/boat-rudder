@@ -12,6 +12,12 @@
 // header.date first; ?page=N moves through the rest.
 #define BLOG_LIST_LIMIT 10
 
+// The home page's "digest" layout (site_settings.home_layout, see
+// cms_get_home_layout_digest()): the blog cards in its main column, and the
+// news entries listed beside them after the featured one.
+#define HOME_DIGEST_BLOG_LIMIT 4
+#define HOME_DIGEST_NEWS_SIDE_LIMIT 4
+
 // Maximum number of "entries" documents (any type, enabled == true) returned by
 // cms_get_admin_entries() for the /dashboard/entries listing, newest header.date first.
 #define ENTRIES_LIST_LIMIT 100
@@ -34,10 +40,13 @@ typedef struct {
     char *link;
     char *type; // "page" | "blog" | ...
     bool  enabled; // false = a draft (only ever returned with include_drafts)
+    char  created_by[25]; // entries.created_by as 24-char hex (who may edit it), "" if absent;
+                          // filled by cms_get_entry_by_link() only
 
     char *header_image_url;
     char *header_title;
     char *header_summary;
+    char *header_edition; // header.edition: "Issue #01 · December 1-15" on a news digest, "" if absent
     char *header_author;
     char  header_date[16]; // "YYYY-MM-DD", empty if absent
     bool  header_hide_author; // header.hide_author: public views omit the byline
@@ -81,6 +90,7 @@ typedef struct {
     char *header_image_url;
     char *header_title;
     char *header_summary;
+    char *header_edition; // header.edition: "Issue #01 · December 1-15" on a news digest, "" if absent
     char *header_author;
     char  header_date[16]; // "YYYY-MM-DD", empty if absent
     bool  header_hide_author; // header.hide_author: public views omit the byline
@@ -92,7 +102,7 @@ typedef struct {
     size_t  category_count;
 } CmsBlogListItem;
 
-// Looks up db.entries.find({type: "blog", enabled: true})
+// Looks up db.entries.find({type: type ("blog", "news" - entry_section.h), enabled: true})
 //   .sort({"header.date": -1}).skip(skip).limit(limit),
 // resolving header.* and categories[] to `lang` for each match (same lang convention as
 // cms_get_entry_by_link). `limit` is HOME_BLOG_LIMIT for the home blog list or
@@ -100,13 +110,18 @@ typedef struct {
 // array of *out_count items (possibly 0) that must be passed to cms_blog_list_free(). On a
 // DB error or if mongodb is not ready, *out = NULL and *out_count = 0 - both callers are
 // decorative and must never fail the page.
-void cms_get_blog_entries(const char *lang, size_t skip, size_t limit,
+void cms_get_blog_entries(const char *lang, const char *type, size_t skip, size_t limit,
                           CmsBlogListItem **out, size_t *out_count);
 
 // How many entries the two queries above (and below, with `category_id_hex`)
 // page through: published blog entries, in that category when non-NULL. 0 on
 // a DB error or if mongodb is not ready.
-size_t cms_count_blog_entries(const char *category_id_hex);
+size_t cms_count_blog_entries(const char *type, const char *category_id_hex);
+
+// The categories (hex ObjectIds, malloc'd, free each and the array) that at
+// least one published entry of `type` carries - a section's category bar
+// leaves out the others, the categories being shared by every section.
+void cms_section_category_ids(const char *type, char ***out, size_t *out_count);
 
 // Looks up db.entries.find({}).sort({"header.date": -1}).limit(ENTRIES_LIST_LIMIT) - no
 // `enabled` filter, so admins can find and edit disabled/draft entries too - resolving
@@ -127,29 +142,31 @@ void cms_get_admin_entries(const char *lang, const char *type_filter, const char
 // Like cms_get_blog_entries() but filtered to entries whose categories[] array
 // contains `category_id_hex` (a 24-char hex ObjectId). Pass BLOG_LIST_LIMIT
 // as `limit`. Same lang convention, paging and allocation contract.
-void cms_get_blog_entries_by_category(const char *lang, size_t skip, size_t limit,
+void cms_get_blog_entries_by_category(const char *lang, const char *type, size_t skip, size_t limit,
                                        const char *category_id_hex,
                                        CmsBlogListItem **out, size_t *out_count);
 
-// Frees every item's fields and the array itself. Safe to call with items == NULL.
-// The newest published blog entry, other than `exclude_id_hex`, sharing at
+// The newest published blog or news entry, other than `exclude_id_hex`, sharing at
 // least one of `category_ids`. *out is NULL and *out_count 0 when there is
 // none (or no categories to compare); else one item for cms_blog_list_free().
 void cms_get_latest_related_entry(const char *lang, const char *exclude_id_hex,
                                   const char *const *category_ids, size_t category_count,
                                   CmsBlogListItem **out, size_t *out_count);
 
-// The published blog entries among `ids`, in the order of `ids`, with one
-// query: one that is gone, a draft or not a blog entry is left out.
+// The published blog and news entries among `ids`, in the order of `ids`, with
+// one query: one that is gone or a draft is left out, and so is a page unless
+// `include_pages` (an entry-index block may list pages; related posts may not).
 void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_t id_count,
+                                 bool include_pages,
                                  CmsBlogListItem **out, size_t *out_count);
 
-// Published blog entries whose title contains `query` (a literal,
+// Published blog and news entries whose title contains `query` (a literal,
 // case-insensitive; "" for any), in `lang` or English, newest first, up to
 // `limit`, without `exclude_id_hex` (may be NULL).
 void cms_find_blog_entries_by_title(const char *query, const char *lang, const char *exclude_id_hex,
                                     size_t limit, CmsBlogListItem **out, size_t *out_count);
 
+// Frees every item's fields and the array itself. Safe to call with items == NULL.
 void cms_blog_list_free(CmsBlogListItem *items, size_t count);
 
 #endif // CMS_ENTRIES_H

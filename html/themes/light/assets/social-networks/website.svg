@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="14" fill="#1E6FD9"/>
+  <text x="50" y="31" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="26" fill="white">www</text>
+  <g fill="none" stroke="white" stroke-width="4.5">
+    <circle cx="50" cy="64" r="25"/>
+    <ellipse cx="50" cy="64" rx="11" ry="25"/>
+    <line x1="25" y1="64" x2="75" y2="64"/>
+    <path d="M29 51h42M29 77h42"/>
+  </g>
+</svg>

@@ -4,6 +4,97 @@ All notable changes to Boat Rudder, newest first. Each `## vX.Y.Z` section is on
 `scripts/release.sh` publishes it as that release's notes on GitHub, and the dashboard's
 Updates page shows them. Changes not released yet go under `## Unreleased
 
+## v0.0.9
+
+### News
+
+**Added**
+- A news section, next to the blog: entries of type **News** live at `/news` - a paged listing,
+  `/news/<link>`, `/news/category/<slug>` and `/news/categories` - and work like blog posts:
+  categories (shared with the blog; each section's bar shows only the categories it uses, ranked
+  by its own visits), comments, search, analytics, related articles and the article index.
+- The home page shows "Latest News" under "Latest Blog Posts" once there is news, and
+  *Settings → Home page* can hide either list.
+- *News* in the entry editor's *Type* (Administradores; Autores still write blog posts).
+- A second home page layout, *Featured news* (*Settings → Home page → Layout*), for a site that
+  publishes its news as a periodic digest: the newest news entry - a masthead line, its title,
+  the whole summary (up to 900 bytes), categories and cover - where the home content starts, the home content under
+  it, then the latest four blog posts beside a column with the four news before it. Side by side
+  on epoch 3 (one column under 900px) and epoch 2 (tables); one under the other on epochs 1, 0 and
+  WAP, in the same order. It falls back to the classic layout while no news is published or the
+  news is hidden; *Classic* stays the default, unchanged.
+- `/content`: everything the site publishes in one place - a search form (to `/search`) and the
+  newest five news, blog posts and pages, one list under the other, with "View all" to the news
+  and the blog, each entry as the blog list's card (epochs 1-3; text and WAP get plain rows). Add
+  it to the menu from the menu admin.
+- *Home news* in the theme customizer: the "Previous news" column's own background color (with
+  opacity), border color and background image, for epochs 2 and 3, like *Home blog*'s. Until a
+  theme saves them, the column keeps the blog cards' background and border it had.
+- An optional *Edition* line on news entries ("Issue #01 · November 16-30, 2026", per language),
+  shown as the featured news' masthead, with a count of the summary's characters beside it.
+- A blog post that becomes news keeps its old address: `/blog/<link>` answers a permanent
+  redirect (301) to `/news/<link>`.
+- `scripts/migrations/2026-11-30-news-type.js` turns the blog posts of one category into news,
+  their visit history included:
+  `mongosh "mongodb://localhost:27017/<db>" --eval 'var category = "News"' scripts/migrations/2026-11-30-news-type.js`
+  (add `var dropCategory = true` to take that category off them).
+
+**Changed**
+- A section's category bar and full category list leave out the categories none of its
+  published entries carries.
+- An empty listing says "No entries found" (was "No blog entries found").
+- The entry *Type* sent by the editor is checked: anything but page, blog or news is stored as a
+  page.
+- Search results look like the blog list, each with its entry's picture (epochs 1-3).
+- An entry without a picture gets a card of its own, with no empty space for one.
+
+### Entries
+
+**Added**
+- *Dashboard → Entries* has a search box, filters by type, category and date, sortable columns
+  and pages. Coming back from the editor restores the list as it was left.
+- An *Edit* button over a published entry, for whoever may edit it: an Administrador, or the
+  Autor of that blog post (epoch 3).
+
+**Changed**
+- The article index block can list pages too.
+
+### Entry editor
+
+**Added**
+- *Website* in the Social block's networks, with a globe-under-"www" icon (SVG, and GIFs for
+  epochs 1-2), for linking a personal or project site.
+
+**Changed**
+- A closed Social block shows the published icon link, and a separator the theme's color and
+  spacing, as the entry page draws them.
+- Arrow links and buttons read `>>` / `<<` instead of `→` / `←` (dashboard and public pages).
+
+### Media library
+
+**Added**
+- *Use this image* in the media picker's photo viewer: takes the picture on screen without
+  closing the viewer to select it first.
+
+**Fixed**
+- An Administrador editing another author's entry can upload images from the media picker while
+  it shows that author's directory: the upload used to be refused (`403`). The file goes to that
+  author's folder and the image is theirs, like the rest of the directory; an Autor still uploads
+  only into their own directories.
+
+### WAP
+
+**Fixed**
+- *View image QR* opens on WAP phones: the page was always HTML, which they refuse ("not WML
+  content"). It is now a WML deck with the QR code as a WBMP picture.
+- The stored QR codes of galleries and images follow `public_url`: after changing it, new ones
+  are made instead of showing those with the old address.
+
+### Gallery
+
+**Fixed**
+- The gallery page (`/gallery/<id>`) no longer leaks its HTML on every visit, on any epoch.
+
 ## v0.0.8
 
 ### List block

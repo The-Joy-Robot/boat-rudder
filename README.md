@@ -1,231 +1,183 @@
 # Boat Rudder
 
-A self-contained HTTP/HTTPS server written in **C17** that doubles as a **retro-compatible
-CMS**: every dynamic page is rendered on the fly into the simplest markup the requesting browser
-can understand - from the first web browsers of 1991 (HTTP/0.9, plain text), through the
-Mosaic and Netscape years and WAP phones, to modern HTML5/CSS3 - while every other path is
-served as a plain static file. A built-in WAP 1.x gateway even lets real vintage phones browse
-the site.
+**One website for every browser in the history of the web.**
 
-External dependencies: **OpenSSL** for the server itself; **libmongoc** and **libsodium** for
-the database-backed CMS and the dashboard; **libqrencode** for QR codes on retro browsers;
-**libcurl** to send email (blog comments' confirmation);
-**libmaxminddb** (optional) for analytics country detection; `libm`. `stb_image.h` is vendored.
-Built with **CMake**, concurrency via **POSIX threads**. Full list:
-[develop_docs/reference/third-party.md](develop_docs/reference/third-party.md).
+[![Version](https://img.shields.io/badge/version-0.0.9-0a7?style=flat-square)](CHANGELOG.md)
+[![Written in C17](https://img.shields.io/badge/C-17-555?style=flat-square)](develop_docs/reference/style-guide.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-a33?style=flat-square)](LICENSE)
 
-Boat Rudder is the software - the `boat-rudder` binary and systemd service, the source tree, the
-`boat-rudder-*` CSS namespace, and every document under `develop_docs/`. It descends from
-`base-http-server`, a minimal standalone static file server, which survives only as the shape of
-the web-server half. A **site** built with Boat Rudder is a separate thing: its own MongoDB
-database, theme and content. Nothing site-specific belongs in the source tree - the site name,
-banner and page titles a visitor reads are content, and the templates ship "Boat Rudder" only as
-the default until a site overrides it.
+[Español](LEAME.md)
 
----
+<p align="center">
+  <img src="develop_docs/images/epoch-3.jpg" alt="A Boat Rudder site in a current browser, with the dark theme" width="820">
+</p>
 
-## Features
+Boat Rudder is a web server and content management system written in C. It has one unusual
+goal: a site built with it should open in **any browser ever made**. That means the line-mode
+browser of 1991, NCSA Mosaic on Windows 3.1, Netscape 4, a Nokia 7110 phone over WAP, and the
+browser you are using now.
 
-- Static file server: MIME detection, `Last-Modified`/`If-Modified-Since` caching,
-  directory-traversal protection, 8 KiB streaming.
-- Optional HTTPS (TLS 1.2+, hardened cipher suites).
-- Configurable anti-DDoS: per-IP rate limiting with temporary bans, a global connection cap,
-  `429` responses, slow-loris timeouts.
-- Trusted-proxy-aware `X-Real-IP` / `X-Forwarded-For` handling, and PROXY protocol v1/v2.
-- Runs behind a layer-4 front (HAProxy `mode tcp`): `listen_address`, PROXY protocol, and a WAP
-  gateway that can serve every site on a machine (`wap_upstream`, `--wap-only`). Several sites
-  on one machine - each its own install, unaware of the others - are managed by the separate
-  **multi-br** project.
-- **Retro-compatible CMS**: dynamic routes are classified into one of 5 browser "epochs" and
-  assembled from epoch-specific templates:
-  - **Text** (epoch 0, 1991-): HTTP/0.9 and up, a subset of HTML 2.0 that even a pre-HTML 2.0
-    browser reads as text - Line Mode Browser, Lynx, Cello.
-  - **Early** (epoch 1, 1993-96): HTML 3.2 tables and `<font>`, no CSS or JS - Mosaic, Netscape 2.
-  - **Middle** (epoch 2, 1997-2006): HTML 4.01 and inline CSS1 - Netscape 4, Internet Explorer 5.
-  - **WAP** (epoch −1, 1999-2005): WML 1.1 - Nokia 7110, UP.Browser.
-  - **Modern** (epoch 3, 2021-): HTML5, CSS3, ES2015 - current browsers.
-
-  Browsers are assigned by User-Agent rules editable from the dashboard. Full specification:
-  [develop_docs/reference/epochs.md](develop_docs/reference/epochs.md).
-- **MongoDB-backed content**: entries (pages and blog posts, with drafts) built from 13 typed
-  content blocks, categories, menu, per-visitor language selection, and a media library with
-  automatic image variants.
-- **Retro degradation**: server-side syntax highlighting, QR codes (with short links) where an
-  old browser can't show a video, image or gallery, Latin-1 output for pre-Unicode browsers,
-  header-less responses for HTTP/0.9 clients, WML paginated into single-packet pages.
-- **WAP 1.x gateway** (optional): serves the site as compiled WBXML over UDP to real WAP phones
-  (via the external `trc-wap-relay`).
-- **Themes**: shared templates plus per-theme overrides and a visitor theme selector. A theme
-  customizer in the dashboard - pick an epoch, edit its logo, banner, colors, home blog
-  backgrounds and footer beside a live preview (WML translated for epoch −1) - plus a
-  customization layer over each epoch 3 stylesheet in a lightweight code editor, and a font
-  library. Uploads live in `html/content/themes/`, safe from updates; WML images are a PNG with
-  its WBMP twin.
-- **Analytics**: cookie-less per-day visit counts by epoch, browser, OS, country (optional
-  GeoLite2) and route - no IP addresses stored.
-- **Dashboard** (recent browsers only: Chrome/Edge 111+, Firefox 121+, Safari 16.2+): login
-  with Argon2id, session cookies, two roles, an AJAX entry editor with server-rendered previews
-  and autosave, plus Categories / Languages / Menu / Users / Media / Site settings (themes,
-  logo, CSS, fonts, epoch preview, browser detection rules) / Analytics.
-
-For a full tour of the architecture and the CMS, see
-**[develop_docs/boat-rudder.md](develop_docs/boat-rudder.md)**.
+It does not do this with a "lite" version of the site. Each page is rendered on the fly, for each
+visitor, in the simplest markup that visitor's browser can read. The same articles, menu, theme
+and comments reach a 1993 computer as HTML 3.2 tables and reach a phone as compiled WML.
 
 ---
 
-## Quick Start
+## The idea
+
+Most of the old web is gone, and the machines that browsed it can no longer open today's sites.
+A 1996 computer does not fail on a modern page because it is slow. It fails because it has never
+heard of CSS, UTF-8 or HTTPS.
+
+Boat Rudder lets collectors, museums and retro-computing communities publish a living site that
+those machines can still use. It also works as a modern site for everyone else. You write in a
+current browser, and every visitor gets something their machine can show.
+
+## Five epochs, one site
+
+The server reads each request's User-Agent and assigns it one of five **epochs**. Each epoch has
+its own templates and rules:
+
+| Epoch | Built for | What it gets | Browsers |
+|---|---|---|---|
+| **3** Modern | 2021 onward | HTML5, CSS grid, JavaScript | Chrome, Firefox, Safari, Edge |
+| **2** Middle | 1997-2006 | HTML 4.01, inline CSS1 | Netscape 4, Internet Explorer 5 |
+| **1** Early | 1993-1996 | HTML 3.2 tables and `<font>`, Latin-1 | NCSA Mosaic, Netscape 2 |
+| **0** Text | 1991 onward | HTML 2.0, plain text, even HTTP/0.9 | Line Mode Browser, Lynx, Cello |
+| **-1** WAP | 1999-2005 | WML 1.1, compiled to WBXML | Nokia 7110, UP.Browser |
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="develop_docs/images/epoch-2.jpg" alt="Epoch 2"><br><sub><b>Epoch 2</b>: HTML 4.01 and CSS1, as Netscape 4 shows it</sub></td>
+    <td align="center" width="50%"><img src="develop_docs/images/epoch-1.jpg" alt="Epoch 1"><br><sub><b>Epoch 1</b>: HTML 3.2, no CSS, as NCSA Mosaic shows it</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="develop_docs/images/epoch-0.gif" alt="Epoch 0"><br><sub><b>Epoch 0</b>: text, as Lynx shows it</sub></td>
+    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP" width="200"><br><sub><b>WAP</b>: WML on a phone screen</sub></td>
+  </tr>
+</table>
+
+When an old browser cannot show something, Boat Rudder offers an alternative instead of leaving
+a hole:
+
+- **Videos, pictures and galleries** become **QR codes**, which you scan with the phone sitting
+  next to the old machine. On text browsers the QR codes are drawn with characters.
+- **Source code** is syntax-highlighted on the server in 22 languages, from C and Python to 6502
+  assembly and BASIC. Each epoch gets the colors it can draw.
+- **Accented text** is sent as Latin-1 to browsers that predate Unicode.
+- **WAP phones** get pages split into single-packet decks. A built-in WAP 1.x gateway serves them
+  to real phones over UDP.
+
+The rules that decide each browser's epoch are data, not code. You can test and change them from
+the dashboard.
+
+---
+
+## What it does
+
+**For readers**
+
+- A blog, a news section and pages, with categories, search and a `/content` overview
+- Comments from every epoch, with email confirmation and a built-in challenge (no third-party captcha)
+- Several languages per site, and dark and light themes the visitor can choose
+- No tracking cookies. Analytics count visits by day, epoch, browser, system and country, and
+  never store IP addresses.
+
+**For writers**
+
+- A visual editor that shows the page as it will be published. It has 16 block types: text,
+  images, galleries, tables, code, terminal sessions, YouTube videos, related articles and more.
+- Drafts, autosave, and translation of an entry into the site's other languages
+- A media library that makes every size each epoch needs (JPEG for modern browsers, small GIFs
+  for old ones) from a single upload
+
+**For administrators**
+
+- Five roles: Administrator, Author, Moderator, read-only Viewer, and Commenter
+- A theme customizer with a live preview for each epoch: colors, logo, banner, footer, fonts and CSS
+- A preview of any page as each epoch renders it, without old hardware
+- Signed updates from the dashboard, with rollback
+- Extensions: separate programs that add their own pages to the dashboard
+
+**Under the hood**
+
+- A single C17 binary on POSIX threads. It needs MongoDB, OpenSSL, libsodium, libqrencode and libcurl.
+- Optional HTTPS, anti-DDoS limits, CSRF protection, Argon2id passwords
+- Runs alone or behind a layer-4 proxy (PROXY protocol v1/v2)
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="develop_docs/images/editor-overview.jpg" alt="Entry editor"><br><sub>The entry editor</sub></td>
+    <td align="center" width="50%"><img src="develop_docs/images/customizer.jpg" alt="Theme customizer"><br><sub>The theme customizer, epoch by epoch</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="develop_docs/images/epoch-preview.jpg" alt="Epoch preview"><br><sub>Previewing the site as epoch 1</sub></td>
+    <td align="center"><img src="develop_docs/images/analytics.jpg" alt="Analytics"><br><sub>Visits per epoch, without cookies</sub></td>
+  </tr>
+</table>
+
+---
+
+## Quick start
+
+On Debian or Ubuntu, with MongoDB already running:
 
 ```bash
-# Build (debug, with AddressSanitizer) and run locally
+sudo apt install cmake gcc pkg-config libssl-dev libmongoc-dev libsodium-dev libqrencode-dev libcurl4-openssl-dev
 ./boat_rudder_builder.sh compiledebug rundebug
 ```
 
-By default the server listens on the port configured in `configs/settings.conf` and serves
-`html/`. Open `http://localhost:<http_port>/` in a browser to see the CMS home page.
+The server reads `configs/settings.conf` and serves `html/`. That file holds a development
+machine's values (port 80, HTTPS on), so copy it to `configs/local.conf`, adjust the copy, and run
+it with `rundebug@local`. Every key is documented in
+[configuration.md](develop_docs/reference/configuration.md).
 
----
-
-## `boat_rudder_builder.sh` - Build & Run
-
-```
-./boat_rudder_builder.sh <action1> [action2] ...
-```
-
-| Action | Description |
-|---|---|
-| `compiledebug` | Build with debug symbols + AddressSanitizer into `bin/` (incremental: `build/` is reused) |
-| `compileprod` | Build optimized + stripped for production, assembled into `bin/` |
-| `clean` | Remove `build/` and `bin/` (forces a full rebuild next time) |
-| `rundebug` | Run `bin/boat-rudder` locally (auto-selects GDB/LLDB if available) |
-| `createcert` | Generate a self-signed TLS certificate for local development |
-| `install` | Compile for production and install as a systemd service (Linux, requires sudo) |
-| `uninstall` | Stop and remove the systemd service (Linux, requires sudo) |
-| `rundebug@<name>` | `rundebug` with `./configs/<name>.conf` (several configurations side by side) |
-
-Actions run left to right and can be combined:
-
-```bash
-./boat_rudder_builder.sh compiledebug rundebug
-./boat_rudder_builder.sh createcert compiledebug rundebug
-./boat_rudder_builder.sh compileprod install
-```
-
-See [develop_docs/reference/scripts.md](develop_docs/reference/scripts.md) for the full reference.
-
----
-
-## Configuration (`configs/settings.conf`)
-
-An INI-style `key=value` file, read at startup (override the path with `-c <file>`). The keys
-you are most likely to touch first:
-
-```ini
-http_port=8080
-https_port=8443
-ssl_enabled=0             # 1 to enable HTTPS
-theme=dark                # fallback theme (the dashboard's active theme wins)
-mongodb_uri=mongodb://localhost:27017
-mongodb_db=boat_rudder    # one database per site; boat_rudder is only the default
-public_url=               # absolute base for QR-code URLs
-connection_io_timeout_secs=5
-ddos_max_connections=200  # + ddos_rate_*, ddos_max_ips, ddos_cleanup_*, ...
-wap_gateway_enabled=0     # + wap_gateway_ips / _rover_port / _wsp_port / _rate_limit
-```
-
-**Every key, with its type, default and behavior, is documented in
-[develop_docs/reference/configuration.md](develop_docs/reference/configuration.md)** - the single
-reference, so nothing here can drift out of date.
-
-If MongoDB is unreachable the server still starts and serves static files; `/login` and the
-dashboard answer `503`, entries and galleries `404`, and listings show their empty state.
-
-> The `configs/settings.conf` in the repository carries a development host's values (port 80,
-> TLS on, a LAN `public_url`, the WAP gateway enabled). Review it before running elsewhere;
-> `install` never overwrites a host's existing copy.
-
----
-
-## Project Layout
-
-```
-boat-rudder/
-├── src/
-│   ├── main.c                 # Entry point
-│   ├── web_server/            # Sockets, TLS, anti-DDoS, routing, static file serving
-│   ├── wap_gateway/           # UDP WAP 1.x gateway + WML → WBXML compiler
-│   ├── html_builder/          # Orchestrator and page layout per epoch
-│   ├── modules/               # One renderer per visual component (home, blog, entry,
-│   │                          # editor, dashboard maintainers, settings, analytics, ...)
-│   ├── db/                    # MongoDB layer: auth, sessions, entries, media, themes,
-│   │                          # fonts, short links, CMS CRUD
-│   ├── utils/                 # config, logging, epoch detection, per-request state,
-│   │                          # templating, code highlighting, QR, image conversion
-│   └── third_party/           # Vendored code (stb_image.h)
-├── html/                      # Static content root (CLI root directory)
-│   ├── templates/             # Shared templates
-│   ├── themes/<theme>/        # Per-theme templates, assets, public + admin epoch 3 CSS
-│   ├── assets/                # Site-wide assets (fonts, dashboard scripts)
-│   └── content/               # Uploaded media, theme uploads, QR cache
-├── configs/settings.conf      # Runtime configuration
-├── data/                      # Optional GeoLite2-Country.mmdb
-├── ssl/                       # TLS certificate and key (optional)
-├── scripts/                   # Build/run/install scripts, systemd unit, logrotate
-├── tests/                     # Unit tests (CTest): ctest --test-dir build/debug
-├── CHANGELOG.md
-└── develop_docs/              # Project overview, reference docs, plans and diagrams
-    ├── reference/             # Reference documentation (see below)
-    ├── plans/                 # Per-feature implementation plans and ADRs
-    └── diagrams/              # PlantUML sources
-```
+There is no setup wizard: the first administrator account goes straight into the database. The
+*Quick start* page of the site documentation (below) shows how, step by step.
+[scripts.md](develop_docs/reference/scripts.md) covers macOS, Fedora and installing as a systemd
+service.
 
 ---
 
 ## Documentation
 
-- **[develop_docs/boat-rudder.md](develop_docs/boat-rudder.md)** - project overview: web
-  server, retro-compatible CMS concept, epoch strategy, request lifecycle, with diagrams.
-- [CHANGELOG.md](CHANGELOG.md) - what changed, when.
+- **Site documentation**: a user guide and a developer guide, in English and Spanish, published as
+  pages of a Boat Rudder site. Their sources are in
+  [develop_docs/site-docs/](develop_docs/site-docs/), and one command loads them into any site.
+- **[Project overview](develop_docs/boat-rudder.md)**: the server, the epoch strategy, the
+  request lifecycle and the roadmap.
+- **[Reference](develop_docs/reference/)**: one document per subsystem, covering routes, data
+  model, rendering, themes, security, the WAP gateway and extensions.
+- **[CHANGELOG](CHANGELOG.md)**: what changed in each release.
 
-Reference (`develop_docs/reference/`):
+## Roadmap
 
-| Document | Covers |
-|---|---|
-| [architecture.md](develop_docs/reference/architecture.md) | Server foundation (sockets, threads, TLS, router, static files), source map, document map |
-| [data-flow.md](develop_docs/reference/data-flow.md) | Step-by-step request data flow, startup and shutdown |
-| [routes.md](develop_docs/reference/routes.md) | Every route: method, guard, epochs, handler |
-| [data-model.md](develop_docs/reference/data-model.md) | Every MongoDB collection, relationships, indexes |
-| [epochs.md](develop_docs/reference/epochs.md) | Each epoch's technical spec: protocol, encoding, HTML/CSS/JS level, target browsers |
-| [rendering.md](develop_docs/reference/rendering.md) | Epochs, templates, the response layer, every public page |
-| [templates-catalog.md](develop_docs/reference/templates-catalog.md) | Every template, its arguments and markers |
-| [themes.md](develop_docs/reference/themes.md) / [fonts.md](develop_docs/reference/fonts.md) | Themes, site settings, font library |
-| [dashboard.md](develop_docs/reference/dashboard.md) | Login, sessions, roles, maintainers |
-| [entry-editor.md](develop_docs/reference/entry-editor.md) | The AJAX entry editor |
-| [media-admin.md](develop_docs/reference/media-admin.md) | The media library and gallery pages |
-| [analytics.md](develop_docs/reference/analytics.md) | Visit tracking, GeoIP, the report |
-| [wap-gateway.md](develop_docs/reference/wap-gateway.md) | The UDP WAP gateway |
-| [comments.md](develop_docs/reference/comments.md) | Blog comments: challenge, email confirmation, moderation, outgoing mail |
-| [extensions.md](develop_docs/reference/extensions.md) / [creating-an-extension.md](develop_docs/reference/creating-an-extension.md) | Extensions: programs that add pages to the dashboard - manifest, protocol, C SDK; step-by-step guide |
-| [qr-and-short-links.md](develop_docs/reference/qr-and-short-links.md) | QR codes and `/qr/<code>` |
-| [code-highlighting.md](develop_docs/reference/code-highlighting.md) | Server-side syntax highlighting |
-| [configuration.md](develop_docs/reference/configuration.md) | Every `configs/settings.conf` key |
-| [security.md](develop_docs/reference/security.md) | Every defense and the known gaps |
-| [scripts.md](develop_docs/reference/scripts.md) | Build/deploy scripts |
-| [third-party.md](develop_docs/reference/third-party.md) | Vendored, ported and linked code and data |
-| [style-guide.md](develop_docs/reference/style-guide.md) | C coding style and security rules (Google C++ Style Guide + SEI CERT C), and BEM CSS class names |
+These are next, in order of priority:
 
-- [develop_docs/plans/](develop_docs/plans/) - per-feature implementation plans (CMS entry
-  model, home blog list, login, site settings/personalization, theme system, updates) and a
-  retroactive ADR for the WAP gateway and analytics.
-- [develop_docs/diagrams/](develop_docs/diagrams/) - PlantUML source for all diagrams.
+1. RSS and JSON feeds
+2. A news and blog API for client applications
+3. An image editor in the media library: crop, draw, highlight, rotate, color
+4. A RealPlayer video server
+5. Content and comments through a Micro-BBS
+6. Chat over IRC
+
+## Project layout
+
+```
+src/            the server: web_server, html_builder, modules, db, utils, wap_gateway, extensions
+html/           templates, themes, assets and the site's uploaded content
+configs/        settings.conf
+scripts/        build, run, install, update and backup scripts
+sdk/            brext, the C SDK for extensions
+tests/          unit tests (ctest)
+develop_docs/   overview, reference, plans, diagrams and the site documentation
+```
 
 ---
 
 ## License
 
-All Rights Reserved - see [LICENSE](LICENSE). The source is public for
-viewing and evaluation only; reuse requires written permission.
-
----
+MIT. See [LICENSE](LICENSE).
 
 ## Contact
 

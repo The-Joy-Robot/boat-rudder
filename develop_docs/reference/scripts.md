@@ -441,6 +441,8 @@ These scripts are not meant to be called directly but can be if needed. All of t
 | `scripts/mongodb_dump.sh` | nothing (manual) | `./scripts/mongodb_dump.sh [<settings.conf>]` |
 | `scripts/mongodb_restore.sh` | nothing (manual) | `./scripts/mongodb_restore.sh [<settings.conf>]` |
 | `scripts/check_css_bem.py` | nothing (manual, before committing CSS/templates) | `./scripts/check_css_bem.py` - see [style-guide.md](style-guide.md#15-css-class-names-bem); needs `python3` |
+| `scripts/generate-client-icons.py` | nothing (manual, when adding a browser or system icon) | `python3 scripts/generate-client-icons.py [--preview out.png]` - draws the 20x20 GIF icons next to a comment into `html/assets/icons/clients/`; a new name must also be mapped in `src/utils/client_icon.c`; needs Pillow |
+| `scripts/migrations/<date>-<name>.js` | nothing (manual, when a release's CHANGELOG entry says so) | `mongosh "mongodb://localhost:27017/<db>" [--eval 'var …'] scripts/migrations/<file>.js` - one-off data changes; today `2026-11-30-news-type.js` (a category's blog posts become news) |
 | `scripts/boat-rudder.service` | copied by `install` | not executable |
 | `scripts/boat-rudder.logrotate` | copied by `install` | not executable |
 | `scripts/show/banner`, `scripts/show/divbar` | sourced (`source ./scripts/show/…`) by `compile_*`, `install`, `uninstall`, `run_debug`, `clean`, `create_local_cert` for console output: the ASCII banner and a divider line | not standalone - plain shell fragments, no shebang |
@@ -597,7 +599,7 @@ optional argument names another `settings.conf` (another install's); a path that
 an error, never a fallback to this checkout's database.
 `mongodb_restore.sh` **drops the existing collections** before restoring.
 
-> The dump directory `db_backup/` (and `db_backup_clean/`) is currently **tracked in git** and
+> The dump directory `db_backup/` (and `db_backup clean/`) is currently **tracked in git** and
 > contains `users.bson` (password hashes) and `sessions.bson` (session tokens). Dumps of a real
 > site should stay out of version control - see [security.md](security.md#known-gaps).
 

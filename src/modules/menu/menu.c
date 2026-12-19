@@ -66,7 +66,7 @@ static char *language_selector(int epoch) {
     const char *active_abbr = language_catalog_abbr(active);
 
     // Come back to the page actually being read. `current_url` is the menu's
-    // section (always "/blog" for an article), which would drop the reader on
+    // section ("/blog", "/news" for an article), which would drop the reader on
     // the listing instead.
     char return_enc[1024];
     url_encode(return_enc, request_path(), sizeof(return_enc));

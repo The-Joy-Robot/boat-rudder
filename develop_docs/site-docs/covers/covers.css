@@ -1,0 +1,51 @@
+/* The documentation pages' icons: the picture beside each page in the site's
+   listings (/content, search results) - a 120x90 box on a modern browser,
+   80x60 on a phone, 100-120px wide on old ones - and 120x72 in a guide's
+   index (an entry-index block), cropped to fill. So: 4:3, one bold
+   pictogram in the middle with room around it for that crop, no frame to
+   cut, strokes thick enough to survive 80px and the GIF sizes, no words.
+   The guide gives the color: cyan for the user guide, orange for the
+   developer guide. Rendered at 800x600 by render.py. */
+:root {
+  --bg-top: #16202a;
+  --bg-bottom: #0b0d12;
+  --frame: #7b0a74;
+  --user: #4fe0f5;
+  --dev: #f0a060;
+  --soft: #24343e;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, var(--bg-top), var(--bg-bottom) 75%);
+}
+
+svg {
+  position: absolute;
+  inset: 0;
+  width: 800px;
+  height: 600px;
+}
+
+/* The pictogram's line style; the guide's color comes from .user / .dev
+   on <body>. */
+.ink   { fill: none; stroke-width: 26; stroke-linecap: round; stroke-linejoin: round; }
+.user .ink { stroke: var(--user); }
+.dev  .ink { stroke: var(--dev); }
+.user .fill { fill: var(--user); }
+.dev  .fill { fill: var(--dev); }
+.soft { fill: var(--soft); }
+.accent { fill: var(--frame); }
+.cut { fill: var(--bg-bottom); }
+.cutline { stroke: var(--bg-bottom); stroke-width: 18; stroke-linecap: round; }
+/* A letter or symbol drawn as a shape (?, A, { }, epoch numbers). */
+.glyph { font-weight: bold; font-family: "DejaVu Sans", "Noto Sans CJK TC", sans-serif; }
+.glyph--mono { font-family: "DejaVu Sans Mono", monospace; }
+.user .glyph { fill: var(--user); }
+.dev  .glyph { fill: var(--dev); }
+.user .glyph--cut, .dev .glyph--cut { fill: var(--bg-bottom); }

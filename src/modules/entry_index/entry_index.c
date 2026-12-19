@@ -1,5 +1,6 @@
 #include "entry_index.h"
 #include "../blog_list/blog_list.h"
+#include "../../utils/entry_section.h"
 #include "../../db/cms_entries.h"
 #include "../../utils/detect_epoch.h"
 #include "../../utils/generate_url_theme.h"
@@ -24,7 +25,9 @@ static char *row_thumb_url(const char *image_url, int epoch) {
 }
 
 static char *render_row(const CmsBlogListItem *item, const char *item_tpl, const char *image_tpl, int epoch) {
-    char *link = render_template("/blog/%s", item->link);
+    char url[512];
+    entry_url(url, sizeof(url), item->type, item->link);
+    char *link = strdup(url);
     if (!link) return NULL;
 
     char *result = NULL;
@@ -54,7 +57,7 @@ char *entry_index_render(const char *extra_data, const char *entry_id, int epoch
 
     CmsBlogListItem *items = NULL;
     size_t count = 0;
-    cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, &items, &count);
+    cms_get_blog_entries_by_ids(request_lang(), id_ptrs, chosen, true, &items, &count);
     if (count == 0) return strdup("");
 
     char *block_tpl = load_template("elements/entry-index/entry-index_epoch%d.html", epoch);

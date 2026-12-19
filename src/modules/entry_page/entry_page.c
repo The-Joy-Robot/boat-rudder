@@ -7,6 +7,7 @@
 #include "../../utils/category_tags.h"
 #include "../../utils/code_highlight.h"
 #include "../../utils/terminal_session.h"
+#include "../../utils/entry_section.h"
 #include "../../utils/image_size.h"
 #include "../../utils/detect_epoch.h"
 #include "../../utils/generate_url_theme.h"
@@ -1492,10 +1493,10 @@ char *entry_page(const CmsEntry *entry, int epoch) {
 
     char *meta_html;
     const char *author = (!entry->header_hide_author && entry->header_author) ? entry->header_author : "";
-    // A publish date is a blog-post concept - a "page" (About, Contact, ...)
+    // A publish date belongs to a section's entries (blog, news) - a "page" (About, Contact, ...)
     // isn't dated content, so it never shows one even if header_date has a
     // stored value (e.g. left over from when the entry was first created).
-    const char *date = (strcmp(entry->type, "blog") == 0) ? entry->header_date : "";
+    const char *date = entry_section_for_type(entry->type) ? entry->header_date : "";
     // With no author, no categories and no date there is nothing to show,
     // so the byline row is dropped entirely rather than emitted empty - the
     // entry then starts at its content, same as before this row could also

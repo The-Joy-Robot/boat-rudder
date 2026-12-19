@@ -1,4 +1,5 @@
 #include "cms_search.h"
+#include "../utils/entry_section.h"
 #include "cms_entries.h"
 #include "mongodb_manager.h"
 #include "../utils/log.h"
@@ -190,7 +191,7 @@ static int check_entry(const char *link, const char *lang, const char *needle, s
     CmsEntry e;
     int found = cms_get_entry_by_link(link, lang, 0, &e);
     int hit = 0;
-    if (found && e.type && (strcmp(e.type, "blog") == 0 || strcmp(e.type, "page") == 0)) {
+    if (found && e.type && (entry_section_for_type(e.type) || strcmp(e.type, "page") == 0)) {
         const char *title = e.header_title && e.header_title[0] ? e.header_title : NULL;
         for (size_t i = 0; !title && i < e.content_count; i++)
             if (e.content[i].type && (strcmp(e.content[i].type, "title") == 0 ||
@@ -214,8 +215,9 @@ static int check_entry(const char *link, const char *lang, const char *needle, s
             r->type = strdup(e.type);
             char *plain_title = plain_text(title ? title : link);
             r->title = plain_title ? plain_title : strdup(link);
-            snprintf(r->date, sizeof(r->date), "%s", strcmp(e.type, "blog") == 0 ? e.header_date : "");
-            hit = r->link && r->type && r->title;
+            snprintf(r->date, sizeof(r->date), "%s", entry_section_for_type(e.type) ? e.header_date : "");
+            r->image_url = strdup(e.header_image_url ? e.header_image_url : "");
+            hit = r->link && r->type && r->title && r->image_url;
         }
     }
     cms_entry_free(&e);
@@ -249,8 +251,13 @@ int cms_search_entries(const char *query, const char *lang, CmsSearchResult **ou
     bson_append_bool(&filter, "enabled", -1, true);
     bson_append_document_begin(&filter, "type", -1, &type);
     bson_append_array_begin(&type, "$in", -1, &in);
-    bson_append_utf8(&in, "0", -1, "blog", -1);
-    bson_append_utf8(&in, "1", -1, "page", -1);
+    // Pages and every section's entries (blog, news).
+    bson_append_utf8(&in, "0", -1, "page", -1);
+    for (size_t s = 0; s < ENTRY_SECTION_COUNT; s++) {
+        char key[24];
+        snprintf(key, sizeof(key), "%zu", s + 1);
+        bson_append_utf8(&in, key, -1, ENTRY_SECTIONS[s].type, -1);
+    }
     bson_append_array_end(&type, &in);
     bson_append_document_end(&filter, &type);
     bson_append_array_begin(&filter, "$or", -1, &or_array);
@@ -324,6 +331,7 @@ void cms_search_free(CmsSearchResult *results, size_t count) {
         free(results[i].link);
         free(results[i].type);
         free(results[i].title);
+        free(results[i].image_url);
         free(results[i].before);
         free(results[i].match);
         free(results[i].after);

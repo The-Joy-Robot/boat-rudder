@@ -1,5 +1,6 @@
 #include "cms_category_ranking.h"
 #include "mongodb_manager.h"
+#include "../utils/entry_section.h"
 #include "../utils/log.h"
 #include <bson/bson.h>
 #include <mongoc/mongoc.h>
@@ -19,20 +20,24 @@ typedef struct {
     int64_t visits;
 } Ranked;
 
+// One ranking per section (entry_section.h): the blog's categories by the
+// blog's visits, the news' by the news'.
+#define MAX_SECTIONS 8
+
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
-static Ranked *g_ranked = NULL;   // most visited first; guarded by g_lock
-static size_t  g_ranked_count = 0;
+static Ranked *g_ranked[MAX_SECTIONS];       // most visited first; guarded by g_lock
+static size_t  g_ranked_count[MAX_SECTIONS];
 
 static pthread_t       g_thread;
 static atomic_int      g_running = 0;
 static pthread_mutex_t g_wake_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  g_wake = PTHREAD_COND_INITIALIZER;
 
-// Visits per blog post (its link) since `since` ("YYYY-MM-DD"), as
+// Visits per entry of `type` (its link) since `since` ("YYYY-MM-DD"), as
 // {slug: total}. NULL if mongodb isn't ready or the query failed.
-static bson_t *post_visits(const char *since) {
+static bson_t *post_visits(const char *type, const char *since) {
     bson_t *pipeline = BCON_NEW(
-        "0", "{", "$match", "{", "entry_type", BCON_UTF8("blog"), "date", "{", "$gte", BCON_UTF8(since), "}", "}", "}",
+        "0", "{", "$match", "{", "entry_type", BCON_UTF8(type), "date", "{", "$gte", BCON_UTF8(since), "}", "}", "}",
         "1", "{", "$group", "{", "_id", BCON_UTF8("$slug"), "total", "{", "$sum", BCON_UTF8("$total"), "}", "}", "}");
     mongoc_cursor_t *cursor = mongodb_manager_aggregate(ENTRY_VISITS_COLLECTION, pipeline);
     if (!cursor) { bson_destroy(pipeline); return NULL; }
@@ -78,19 +83,14 @@ static Ranked *add_visits(Ranked *ranked, size_t *count, size_t *cap, const char
     return ranked;
 }
 
-void category_ranking_refresh(void) {
-    time_t since_t = time(NULL) - (time_t)CATEGORY_RANKING_DAYS * 24 * 60 * 60;
-    struct tm tm;
-    gmtime_r(&since_t, &tm);
-    char since[16];
-    strftime(since, sizeof(since), "%Y-%m-%d", &tm); // analytics' day keys are UTC too
-
-    bson_t *visits = post_visits(since);
+static void refresh_section(size_t si, const char *since) {
+    const char *type = ENTRY_SECTIONS[si].type;
+    bson_t *visits = post_visits(type, since);
     if (!visits) return;
 
     mongoc_collection_t *col = mongodb_manager_get_collection(ENTRIES_COLLECTION);
     if (!col) { bson_destroy(visits); return; }
-    bson_t *query = BCON_NEW("type", BCON_UTF8("blog"), "enabled", BCON_BOOL(true));
+    bson_t *query = BCON_NEW("type", BCON_UTF8(type), "enabled", BCON_BOOL(true));
     bson_t *opts = BCON_NEW("projection", "{", "link", BCON_INT32(1), "categories", BCON_INT32(1), "}");
     mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(col, query, opts, NULL);
 
@@ -124,11 +124,21 @@ void category_ranking_refresh(void) {
 
     if (count) qsort(ranked, count, sizeof(Ranked), by_visits);
     pthread_mutex_lock(&g_lock);
-    free(g_ranked);
-    g_ranked = ranked;
-    g_ranked_count = count;
+    free(g_ranked[si]);
+    g_ranked[si] = ranked;
+    g_ranked_count[si] = count;
     pthread_mutex_unlock(&g_lock);
-    LOG_INFO("category ranking: %zu categories with visits in the last %d days", count, CATEGORY_RANKING_DAYS);
+    LOG_INFO("category ranking: %s: %zu categories with visits in the last %d days", type, count,
+             CATEGORY_RANKING_DAYS);
+}
+
+void category_ranking_refresh(void) {
+    time_t since_t = time(NULL) - (time_t)CATEGORY_RANKING_DAYS * 24 * 60 * 60;
+    struct tm tm;
+    gmtime_r(&since_t, &tm);
+    char since[16];
+    strftime(since, sizeof(since), "%Y-%m-%d", &tm); // analytics' day keys are UTC too
+    for (size_t si = 0; si < ENTRY_SECTION_COUNT && si < MAX_SECTIONS; si++) refresh_section(si, since);
 }
 
 typedef struct {
@@ -143,15 +153,21 @@ static int by_rank(const void *a, const void *b) {
     return (x->position > y->position) - (x->position < y->position);
 }
 
-void category_ranking_sort(CmsCategoryItem *cats, size_t count) {
-    if (count < 2) return;
+void category_ranking_sort(const char *type, CmsCategoryItem *cats, size_t count) {
+    const EntrySection *section = entry_section_for_type(type);
+    if (count < 2 || !section) return;
+    size_t si = (size_t)(section - ENTRY_SECTIONS);
+    if (si >= MAX_SECTIONS) return;
     Sortable *s = malloc(count * sizeof(Sortable));
     if (!s) return;
     pthread_mutex_lock(&g_lock);
     for (size_t i = 0; i < count; i++) {
         s[i] = (Sortable){ .item = cats[i], .position = i };
-        for (size_t r = 0; r < g_ranked_count; r++)
-            if (cats[i].id && strcmp(g_ranked[r].id, cats[i].id) == 0) { s[i].visits = g_ranked[r].visits; break; }
+        for (size_t r = 0; r < g_ranked_count[si]; r++)
+            if (cats[i].id && strcmp(g_ranked[si][r].id, cats[i].id) == 0) {
+                s[i].visits = g_ranked[si][r].visits;
+                break;
+            }
     }
     pthread_mutex_unlock(&g_lock);
     qsort(s, count, sizeof(Sortable), by_rank);
@@ -191,8 +207,10 @@ void category_ranking_stop(void) {
     pthread_mutex_unlock(&g_wake_lock);
     pthread_join(g_thread, NULL);
     pthread_mutex_lock(&g_lock);
-    free(g_ranked);
-    g_ranked = NULL;
-    g_ranked_count = 0;
+    for (size_t si = 0; si < MAX_SECTIONS; si++) {
+        free(g_ranked[si]);
+        g_ranked[si] = NULL;
+        g_ranked_count[si] = 0;
+    }
     pthread_mutex_unlock(&g_lock);
 }

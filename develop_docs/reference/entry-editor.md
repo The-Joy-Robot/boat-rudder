@@ -27,7 +27,7 @@ typedef struct {
 typedef struct {
     char   *id;
     char   *link;
-    char   *type;            // "page" | "blog"
+    char   *type;            // "page" | "blog" | "news"
     bool    enabled;
     char  **category_ids;    // entries.categories[] as hex strings
     size_t  category_count;
@@ -83,7 +83,10 @@ template (3 `%s`: block_id, lang_fields, extra_data).
 - **Settings panel** (`#editorSettings`, `.boat-rudder-entry-editor__sidebar`): the meta section
   (`meta_epoch3.html` + `category-option_epoch3.html` per category) and the post header
   (`header_epoch3.html` - cover image, date, read-only author - plus one
-  `header-lang-tab_epoch3.html` per language with its title and summary). See
+  `header-lang-tab_epoch3.html` per language with its title and summary - and, for a news entry,
+  `header-edition_epoch3.html`: the optional *Edition* line the home page's featured news shows
+  above its title, with a live count of the summary's characters, which that block shows
+  whole). See
   [Settings panel](#settings-panel).
 - **Sheet** (`.boat-rudder-entry-editor__main`): `blocks_epoch3.html` - the ordered list of
   content blocks and "+ Add block" - see [The sheet](#the-sheet).
@@ -203,12 +206,12 @@ left margin on hover (hidden under 600px).
   returns at once: typing (`onBlockInput()`) asks the server for nothing, and
   `deactivateBlock()` draws the preview once, when the block closes. Two strategies:
   - **Server-rendered** (`fetchServerPreview()`, see [Block preview](#block-preview)):
-    `image`, `gallery`, `table`, `list`, `youtube-embed`, `code-text`, `terminal` - the exact
-    epoch 3 markup a reader gets (highlighting, the terminal window, a list's bold labels, gallery "+N" tiles, themed
-    table rows, the real iframe, image size/float classes). A client-side approximation fills
+    `image`, `gallery`, `table`, `list`, `youtube-embed`, `code-text`, `terminal`,
+    `social-networks` - the exact epoch 3 markup a reader gets (highlighting, the terminal window, a list's bold labels, gallery "+N" tiles, themed
+    table rows, the real iframe, image size/float classes, the network's icon link; a click on that link selects the block instead of opening it). A client-side approximation fills
     the gap until the response arrives, or if it fails.
-  - **Client-side**: `byline`, `separator` (`<hr>`), `link`, `list` (`<ul>`/`<ol>` per line),
-    `social-networks`, `generic`.
+  - **Client-side**: `byline`, `separator` (the published `<hr class="boat-rudder-separator">`, so the theme colors it), `link`, `list` (`<ul>`/`<ol>` per line),
+    `generic`.
   - Each type renders a `<span class="boat-rudder-empty">` placeholder
     when its field is blank. Values are HTML-escaped for client-side previews; `generic`
     intentionally injects raw HTML, since that is what it stores.
@@ -391,7 +394,8 @@ arrows are what work on touch screens and from the keyboard, where HTML5 drag-an
 
 ### Save functions
 - `saveMeta()` - POSTs `link`, `type`, `enabled` (checkbox), `categories` (multi) to `.../meta`.
-- `saveHeader()` - POSTs `image_url`, `date`, `hide_author`, `title_<lang>`, `summary_<lang>` to
+- `saveHeader()` - POSTs `image_url`, `date`, `hide_author`, `title_<lang>`, `summary_<lang>`
+  (and `edition_<lang>` when the panel has the field: news entries) to
   `.../header`. The author name is read-only and never submitted; `hide_author` is sent
   explicitly as `1`/`0`, because an unchecked checkbox submits nothing and the server could not
   otherwise tell "unchecked" from "field absent".
@@ -432,8 +436,8 @@ writing - see [configuration.md](configuration.md)) or in another tab. The edito
 ### Other
 - `togglePublish()` - toggles the hidden `enabled` checkbox + publish-switch UI. Unpublished =
   draft: still reachable at its public URL for any signed-in user, marked `[Draft]`.
-- `openBlogPreview()` - the top bar's *View post* button: opens `/blog/<link>` or
-  `/page/<link>` in a new tab - works for drafts too, since the tab carries the session cookie.
+- `openBlogPreview()` - the top bar's *View post* button: opens `/blog/<link>`, `/news/<link>` or
+  `/page/<link>` (by the *Type* chosen) in a new tab - works for drafts too, since the tab carries the session cookie.
 - `toggleAutoSave()` - enables/disables the 3-second autosave timer.
 - `toggleTranslatePanel()` / `runTranslation()` - the *Translate* button, see [Translation](#translation).
 - `insertNewComponent(type)` / `removeComponent(btn)` - POST to `.../blocks` / `.../blocks/<id>/delete`; patch `#entryBlocks` directly. `createBlockAfter(anchor, type, before)` is the shared
@@ -494,7 +498,7 @@ All of them answer `application/json; charset=UTF-8`.
 | `/dashboard/entries/<id>/edit` | `GET` | `entry_editor_page()` via `buildPageWebSite()`; `404` on a bad ObjectId, `302 /dashboard` if `!can_edit_entry()` |
 | `/dashboard/entries/<id>/delete` | `POST` | `require_admin_session()` - Administrador only. `cms_delete_entry()`, `302 /dashboard` |
 | `.../api/entries/<id>/meta` | `POST` | `link`, `enabled` (checkbox), `categories` (multi-value); `type` is read from the form for an Administrador (default `"page"`) and forced to `"blog"` for an Autor, so a post can never become a page. `cms_update_entry_meta()` → `{"ok":true}` \| `400 {"ok":false,"error":"update failed"}` |
-| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry. The author is **not** submitted (`header.author_id` is set at creation and shown read-only); `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
+| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry - plus `edition_<lang>` for a news entry (`header.edition`; any other type's is left untouched). The author is **not** submitted (`header.author_id` is set at creation and shown read-only); `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
 | `.../api/entries/<id>/content` | `POST` | `content_count` (capped at 200) plus `content_<i>_id`/`_type`/`_order`/`_extra_data`/`_text_<lang>` per block → `CmsContentBlockEdit[]` → `cms_update_entry_content()` (full `content[]` replace) + gallery upsert (§6) → `{"ok":true,"ids":[...]}` (see below) |
 | `.../api/entries/<id>/blocks` | `POST` | `type`, `order` → `cms_add_entry_content_block()` (`$push` of an empty block), rendered via `entry_editor_render_block()` → `{"ok":true,"block_id":"...","html":"..."}` (HTML escaped with `json_escape_alloc()`) \| `400 ... "create failed"` |
 | `.../api/entries/<id>/blocks/<block_id>/delete` | `POST` | `cms_remove_entry_content_block()` (`$pull` by `_id`) → same shape (`"error":"remove failed"`) |

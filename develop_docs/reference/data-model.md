@@ -20,7 +20,7 @@ collections). Nothing else in the code base opens a collection.
 | Epoch-keyed sub-document | A per-epoch value (`banner_html`, `footer_html`, `logo_html`, `logo`) is keyed `epoch_neg1`, `epoch0` … `epoch3` - BSON field names cannot start with `-`, so epoch −1 is spelled out (`epoch_field_name()` in `cms_themes.c`). |
 | ObjectId ↔ hex | Every C struct carries ObjectIds as 24-char hex strings (`char id[25]` or `char *id`); conversion happens in `src/db/`. |
 | Graceful degradation | Every reader returns an empty result (or a documented default) when MongoDB is down, so a page never fails because of the database - see [configuration.md](configuration.md#notes). |
-| Indexes | Only the `sessions` indexes are created by the code (`session_manager_ensure_indexes()` at startup); every other collection has `_id` only. See [Index recommendations](#index-recommendations). |
+| Indexes | Created by the code at startup for `sessions`, `users`, `comments`, `comment_tokens`, `captcha_used` and `mail_queue`; every other collection has `_id` only. See [Index recommendations](#index-recommendations). |
 
 ---
 
@@ -63,14 +63,16 @@ Design rationale: [plans/cms-entry-model-plan.md](../plans/cms-entry-model-plan.
 ```jsonc
 {
   "_id": ObjectId,
-  "link": "my-post",                 // URL slug: /blog/<link> or /page/<link>
-  "type": "blog" | "page",
+  "link": "my-post",                 // URL slug: /blog/<link>, /news/<link> or /page/<link>
+  "type": "blog" | "news" | "page",
   "enabled": true,                   // false = draft (see below)
   "created_by": ObjectId,            // -> users._id; ownership for the "author" role
   "categories": [ObjectId, ...],     // -> entry_categories._id
   "header": {
     "title":   map<lang,string>,
     "summary": map<lang,string>,
+    "edition": map<lang,string>,     // news only, optional: "Issue #01 · November 16-30, 2026",
+                                     // the masthead line of the featured news (digest home layout)
     "image_url": "/content/posts/<user>/<dir>/photo.jpg", // bare path, no size suffix
     "author_id": ObjectId,           // -> users._id, resolved to users.name at render time
     "date": ISODate,                 // shown as "YYYY-MM-DD"
@@ -225,18 +227,23 @@ Full behavior: [themes.md](themes.md) and [fonts.md](fonts.md).
 A singleton (always updated with filter `{}` and `upsert: true`).
 
 ```jsonc
-{ "_id": ObjectId, "site_name": "My Site", "active_theme": "dark", "hide_home_blog": false,
+{ "_id": ObjectId, "site_name": "My Site", "active_theme": "dark", "hide_home_blog": false, "hide_home_news": false,
+  "home_layout": "classic",
   "under_construction": false, "under_construction_page": "coming-soon",
   "under_construction_authors": false }
 ```
 
 `site_name` defaults to `"Boat Rudder"` and replaces the `{{SITE_NAME}}` token in titles and
 templates. `active_theme` is only honored if `html/themes/<key>/` exists. `hide_home_blog`
-(absent means `false`) hides the home page's "Latest Blog Posts" list. `under_construction`
+(and `hide_home_news`, the same for the news' list)
+(absent means `false`) hides the home page's "Latest Blog Posts" list. `home_layout` is
+`"classic"` (also when absent or anything else) or `"digest"`: the newest news featured above the
+home content and the blog beside the news before it - see
+[rendering.md](rendering.md#home-layouts-classic-and-digest). `under_construction`
 (absent means `false`) puts the site in maintenance mode (the code's historical name is "under
 construction"): every visitor but an Administrador gets
 the `page` entry whose `link` is `under_construction_page` (see
-[rendering.md](rendering.md#under-construction-mode)), and only an Administrador can sign in -
+[rendering.md](rendering.md#maintenance-mode)), and only an Administrador can sign in -
 and also an Autor, who then sees the real site too, while `under_construction_authors` is
 `true` (absent means `false`), so content can be prepared before the site opens.
 
@@ -401,7 +408,7 @@ One document per UTC day, upserted with a single `$inc` per visit.
   "by_browser": { "Chrome/124": 80, ... },
   "by_os":      { "Windows/10": 60, ... },
   "by_country": { "Chile": 40, "Unknown": 3, ... },
-  "by_route":   { "home": 50, "blog": 40, "page": 20, "gallery": 5, "login": 1, "other": 7 }
+  "by_route":   { "home": 50, "blog": 40, "news": 12, "page": 20, "gallery": 5, "login": 1, "other": 7 }
 }
 ```
 
@@ -413,7 +420,7 @@ One document per entry (or category) per day, only for URLs that name one.
 {
   "_id": "blog__my-post__2026-10-06",
   "date": "2026-10-06", "year": 2026, "month": 10, "week": 41,
-  "entry_type": "blog" | "page" | "category", "slug": "my-post",
+  "entry_type": "blog" | "news" | "page" | "category", "slug": "my-post",
   "total": 7,
   "by_epoch": { "epoch3": 6, "epoch2": 1 }
 }
@@ -448,14 +455,25 @@ cascades. Readers tolerate dangling references.
 
 ## Index recommendations
 
-Apart from `sessions` (whose indexes the server creates itself), the code relies on the default
-`_id` index only. Queries that would benefit from an index as a site grows (create them by hand
-with `mongosh`; nothing in the code depends on them existing):
+The server creates these indexes itself at startup (idempotent `createIndexes` commands, run
+as raw commands so libmongoc older than 1.28 works):
+
+| Collection | Index | Created by |
+|---|---|---|
+| `sessions` | `{token: 1}` unique (`token_unique`); `{expires_at: 1}` TTL (`expires_at_ttl`) | `session_manager_ensure_indexes()` |
+| `users` | `{username: 1}` unique among users that have one (`username_unique`, partial) | `cms_users_ensure_usernames()` |
+| `users` | `{email: 1}` unique, case-insensitive (`email_ci`, collation `en`, strength 2) | `cms_comments_ensure_indexes()` |
+| `comments` | `{entry_id, status, created_at}`, `{status, created_at: -1}`, `{ip_hash, created_at: -1}`, `{commenter_id, created_at: -1}`; `{expires_at: 1}` TTL (unverified comments only) | `cms_comments_ensure_indexes()` |
+| `comment_tokens` | `{token_hash: 1}` unique; `{expires_at: 1}` TTL | `cms_comments_ensure_indexes()` |
+| `captcha_used` | `{nonce: 1}` unique; `{expires_at: 1}` TTL | `cms_comments_ensure_indexes()` |
+| `mail_queue` | `{status: 1, next_attempt_at: 1}` - only when mail is configured | the mailer thread on start (`requeue_interrupted()`) |
+
+Everything else relies on the default `_id` index. Queries that would benefit from an index as a
+site grows (create them by hand with `mongosh`; nothing in the code depends on them existing):
 
 | Collection | Query | Suggested index |
 |---|---|---|
 | `entries` | `cms_get_entry_by_link()` by `link`; lists by `{type, enabled}` sorted by `header.date` | `{link: 1}`, `{type: 1, enabled: 1, "header.date": -1}` |
-| `users` | `auth_login_user()` by `email` | `{email: 1}` unique (uniqueness is currently enforced only in code) |
 | `short_links` | `find_code_for_path()` by `target_path` | `{target_path: 1}` unique |
 | `media` | listings by `dir_id` | `{dir_id: 1, _id: -1}` |
 | `entry_visits_daily` | report filters on `{year, month}`, `{year, week}`, `date` | `{date: 1}`, `{year: 1, month: 1}` |

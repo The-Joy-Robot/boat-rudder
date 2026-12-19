@@ -1,4 +1,5 @@
 #include "cms_media_galleries.h"
+#include "../utils/entry_section.h"
 #include "bson_lang.h"
 #include "mongodb_manager.h"
 #include "../utils/log.h"
@@ -170,7 +171,7 @@ bool cms_get_entry_backlink(const char *entry_id_hex, const char *lang,
             strncpy(type, bson_iter_utf8(&iter, NULL), sizeof(type) - 1);
 
         if (link[0]) {
-            snprintf(out_url, url_size, "/%s/%s", strcmp(type, "page") == 0 ? "page" : "blog", link);
+            entry_url(out_url, url_size, type, link);
             found = true;
         }
 

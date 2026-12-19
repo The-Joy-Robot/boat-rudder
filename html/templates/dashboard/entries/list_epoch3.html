@@ -10,21 +10,289 @@
     </form>
   </div>
 </div>
+<!-- Search, filters and sorting run in the browser over the rows below
+     (the script at the end); their state is kept in the address (?q=&type=
+     &cat=&from=&to=&sort=&dir=&page=&per=), so coming back from the editor restores it.
+     No "lang" or "theme" here: those query parameters mean something to
+     every page. -->
+<div class="boat-rudder-dashboard__filters" id="entries-filters" role="search" hidden>
+  <input type="search" id="entries-q" class="boat-rudder-input boat-rudder-input--sm boat-rudder-dashboard__filter-search" placeholder="Search title, summary, author..." aria-label="Search entries">
+  <select id="entries-type" class="boat-rudder-input boat-rudder-input--sm" aria-label="Type">
+    <option value="">All types</option>
+  </select>
+  <select id="entries-cat" class="boat-rudder-input boat-rudder-input--sm" aria-label="Category">
+    <option value="">All categories</option>
+  </select>
+  <label class="boat-rudder-dashboard__filter-date">From
+    <input type="date" id="entries-from" class="boat-rudder-input boat-rudder-input--sm">
+  </label>
+  <label class="boat-rudder-dashboard__filter-date">To
+    <input type="date" id="entries-to" class="boat-rudder-input boat-rudder-input--sm">
+  </label>
+  <button type="button" id="entries-clear" class="boat-rudder-btn boat-rudder-btn--sm" hidden>Clear filters</button>
+  <span class="boat-rudder-dashboard__filter-count" id="entries-count" aria-live="polite"></span>
+</div>
 <div class="boat-rudder-dashboard__table-scroll">
-<table class="boat-rudder-dashboard__table">
+<table class="boat-rudder-dashboard__table" id="entries-table">
   <thead>
     <tr>
       <th>Image</th>
-      <th>Entry</th>
-      <th>Author</th>
-      <th>Date</th>
-      <th>Categories</th>
+      <th data-sort="title"><button type="button" class="boat-rudder-dashboard__sort">Entry</button></th>
+      <th data-sort="author"><button type="button" class="boat-rudder-dashboard__sort">Author</button></th>
+      <th data-sort="date" aria-sort="descending"><button type="button" class="boat-rudder-dashboard__sort">Date</button></th>
+      <th data-sort="categories"><button type="button" class="boat-rudder-dashboard__sort">Categories</button></th>
       <th>Actions</th>
     </tr>
   </thead>
   <tbody>
 %s
+      <tr id="entries-no-match" hidden>
+        <td colspan="6" class="boat-rudder-dashboard__empty-state boat-rudder-empty">
+          <p>No entries match these filters.</p>
+          <button type="button" class="boat-rudder-btn" onclick="document.getElementById('entries-clear').click()">Clear filters</button>
+        </td>
+      </tr>
   </tbody>
 </table>
 </div>
+<nav class="boat-rudder-dashboard__pager" id="entries-pager" aria-label="Pages" hidden>
+  <label class="boat-rudder-dashboard__pager-size">Show
+    <select id="entries-per" class="boat-rudder-input boat-rudder-input--sm">
+      <option value="10">10</option>
+      <option value="25">25</option>
+      <option value="50">50</option>
+      <option value="100">100</option>
+    </select>
+    per page
+  </label>
+  <div class="boat-rudder-dashboard__pager-pages" id="entries-pages"></div>
+</nav>
 </section>
+<script>
+(function () {
+  var table = document.getElementById('entries-table');
+  var tbody = table.tBodies[0];
+  var noMatch = document.getElementById('entries-no-match');
+  var rows = Array.from(tbody.querySelectorAll('tr[data-entry-row]'));
+  // No entries at all: the server's own empty row says so, nothing to filter.
+  if (!rows.length) {
+    table.querySelectorAll('.boat-rudder-dashboard__sort').forEach(function (b) { b.disabled = true; });
+    return;
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var q = $('entries-q'), typeSel = $('entries-type'), catSel = $('entries-cat');
+  var from = $('entries-from'), to = $('entries-to');
+  var clearBtn = $('entries-clear'), count = $('entries-count');
+  var perSel = $('entries-per'), pager = $('entries-pager'), pages = $('entries-pages');
+  var PER_DEFAULT = '10';
+  var page = 1;
+  var NO_CATEGORY = '-';
+
+  // Case- and accent-insensitive: "camara" finds "Cámara".
+  function fold(s) {
+    return (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+  }
+  function text(row, col) {
+    var el = row.querySelector('[data-col="' + col + '"]');
+    return el ? el.textContent.trim() : '';
+  }
+
+  // Read each row once; the original position breaks ties, so equal keys
+  // keep the server's order (newest first).
+  var data = rows.map(function (row, i) {
+    var cats = Array.from(row.querySelectorAll('[data-col="categories"] .boat-rudder-entry-category'))
+      .map(function (a) { return a.textContent.trim(); });
+    var d = {
+      row: row, index: i,
+      title: text(row, 'title'), author: text(row, 'author'),
+      date: text(row, 'date'), type: text(row, 'type'), cats: cats
+    };
+    d.haystack = fold([d.title, text(row, 'summary'), d.author, d.type, cats.join(' ')].join(' '));
+    return d;
+  });
+
+  function fillSelect(sel, values) {
+    values.forEach(function (v) {
+      var o = document.createElement('option');
+      o.value = v; o.textContent = v;
+      sel.appendChild(o);
+    });
+  }
+  function uniqueSorted(list) {
+    return Array.from(new Set(list)).sort(function (a, b) {
+      return a.localeCompare(b, undefined, { sensitivity: 'base' });
+    });
+  }
+  fillSelect(typeSel, uniqueSorted(data.map(function (d) { return d.type; }).filter(Boolean)));
+  fillSelect(catSel, uniqueSorted([].concat.apply([], data.map(function (d) { return d.cats; }))));
+  if (data.some(function (d) { return !d.cats.length; })) {
+    var none = document.createElement('option');
+    none.value = NO_CATEGORY; none.textContent = 'No category';
+    catSel.appendChild(none);
+  }
+
+  var sortKey = 'date', sortDir = 'desc';
+  var headers = Array.from(table.querySelectorAll('th[data-sort]'));
+
+  function compare(a, b) {
+    var va = sortKey === 'categories' ? a.cats.join(', ') : a[sortKey];
+    var vb = sortKey === 'categories' ? b.cats.join(', ') : b[sortKey];
+    // Blank values go last whichever the direction.
+    if (!va !== !vb) return va ? -1 : 1;
+    var c = sortKey === 'date'
+      ? (va < vb ? -1 : va > vb ? 1 : 0)
+      : va.localeCompare(vb, undefined, { sensitivity: 'base', numeric: true });
+    if (sortDir === 'desc') c = -c;
+    return c || a.index - b.index;
+  }
+
+  function apply() {
+    var words = fold(q.value).split(/\s+/).filter(Boolean);
+    var type = typeSel.value, cat = catSel.value, f = from.value, t = to.value;
+
+    data.sort(compare);
+    var matches = data.filter(function (d) {
+      return words.every(function (w) { return d.haystack.indexOf(w) !== -1; }) &&
+             (!type || d.type === type) &&
+             (!cat || (cat === NO_CATEGORY ? !d.cats.length : d.cats.indexOf(cat) !== -1)) &&
+             (!f || (d.date && d.date >= f)) &&
+             (!t || (d.date && d.date <= t));
+    });
+    var shown = matches.length;
+    var per = parseInt(perSel.value, 10);
+    var pageCount = Math.max(1, Math.ceil(shown / per));
+    page = Math.min(Math.max(1, page), pageCount);
+    var first = (page - 1) * per, last = Math.min(first + per, shown);
+    data.forEach(function (d) { d.row.hidden = true; tbody.insertBefore(d.row, noMatch); });
+    matches.slice(first, last).forEach(function (d) { d.row.hidden = false; });
+    renderPager(pageCount, shown);
+
+    headers.forEach(function (th) {
+      if (th.dataset.sort === sortKey)
+        th.setAttribute('aria-sort', sortDir === 'asc' ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+
+    var filtered = words.length || type || cat || f || t;
+    noMatch.hidden = shown > 0;
+    clearBtn.hidden = !filtered;
+    var range = shown > per ? (first + 1) + '-' + last + ' of ' : '';
+    count.textContent = filtered
+      ? range + shown + (range ? ' matching (' + data.length + ' entries)' : ' of ' + data.length + ' entries')
+      : range + data.length + (data.length === 1 ? ' entry' : ' entries');
+    saveState();
+  }
+
+  // Previous, the page numbers (the first, the last and two either side of
+  // the current one, with "..." between gaps), Next. Hidden while
+  // everything fits on one page of the smallest size.
+  function renderPager(pageCount, shown) {
+    pager.hidden = shown <= parseInt(perSel.options[0].value, 10);
+    pages.textContent = '';
+    if (pageCount < 2) return;
+    function btn(label, target, opts) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'boat-rudder-btn boat-rudder-btn--sm' + (opts && opts.current ? ' boat-rudder-dashboard__pager-current' : '');
+      b.textContent = label;
+      if (opts && opts.title) b.setAttribute('aria-label', opts.title);
+      if (opts && opts.current) b.setAttribute('aria-current', 'page');
+      if (target < 1 || target > pageCount || (opts && opts.current)) b.disabled = true;
+      else b.addEventListener('click', function () { goTo(target); });
+      pages.appendChild(b);
+    }
+    btn('<', page - 1, { title: 'Previous page' });
+    var lastShown = 0;
+    for (var n = 1; n <= pageCount; n++) {
+      if (n !== 1 && n !== pageCount && Math.abs(n - page) > 2) continue;
+      if (n - lastShown > 1) {
+        var gap = document.createElement('span');
+        gap.className = 'boat-rudder-dashboard__pager-gap';
+        gap.textContent = '...';
+        pages.appendChild(gap);
+      }
+      btn(String(n), n, { current: n === page, title: 'Page ' + n });
+      lastShown = n;
+    }
+    btn('>', page + 1, { title: 'Next page' });
+  }
+
+  function goTo(n) {
+    page = n;
+    apply();
+    // Back to the top of the table, where the new page starts.
+    var top = table.getBoundingClientRect().top;
+    if (top < 0) table.scrollIntoView({ block: 'start' });
+  }
+
+  // Any change to what is listed, or how, starts again from page 1.
+  function refilter() { page = 1; apply(); }
+
+  // ---- Address <-> state ----
+  var FIELDS = { q: q, type: typeSel, cat: catSel, from: from, to: to };
+
+  function saveState() {
+    var params = new URLSearchParams(location.search);
+    Object.keys(FIELDS).forEach(function (k) {
+      var v = FIELDS[k].value.trim();
+      if (v) params.set(k, v); else params.delete(k);
+    });
+    if (page > 1) params.set('page', page); else params.delete('page');
+    if (perSel.value !== PER_DEFAULT) params.set('per', perSel.value); else params.delete('per');
+    if (sortKey === 'date' && sortDir === 'desc') { params.delete('sort'); params.delete('dir'); }
+    else { params.set('sort', sortKey); params.set('dir', sortDir); }
+    var qs = params.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    // For the editor's "<< Entries" button (entries/editor/container_epoch3.html).
+    try { sessionStorage.setItem('boatRudderEntriesList', location.pathname + location.search); } catch (e) {}
+  }
+
+  function loadState() {
+    var params = new URLSearchParams(location.search);
+    Object.keys(FIELDS).forEach(function (k) {
+      var v = params.get(k);
+      if (v === null) return;
+      var el = FIELDS[k];
+      // A type or category that no longer exists is dropped, not kept as
+      // an invisible filter that hides everything.
+      if (el.tagName === 'SELECT' && !Array.from(el.options).some(function (o) { return o.value === v; })) return;
+      el.value = v;
+    });
+    var per = params.get('per');
+    if (per && Array.from(perSel.options).some(function (o) { return o.value === per; })) perSel.value = per;
+    page = parseInt(params.get('page'), 10) || 1;  // apply() clamps it
+    var s = params.get('sort');
+    if (headers.some(function (th) { return th.dataset.sort === s; })) {
+      sortKey = s;
+      sortDir = params.get('dir') === 'asc' ? 'asc' : 'desc';
+    }
+  }
+
+  // ---- Events ----
+  headers.forEach(function (th) {
+    th.querySelector('button').addEventListener('click', function () {
+      var key = th.dataset.sort;
+      if (key === sortKey) sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+      else { sortKey = key; sortDir = key === 'date' ? 'desc' : 'asc'; }
+      refilter();
+    });
+  });
+  q.addEventListener('input', refilter);
+  [typeSel, catSel, from, to, perSel].forEach(function (el) { el.addEventListener('change', refilter); });
+  // Escape in the search box clears it (the browser does too, for type=search,
+  // but not everywhere).
+  q.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && q.value) { q.value = ''; refilter(); }
+  });
+  clearBtn.addEventListener('click', function () {
+    Object.keys(FIELDS).forEach(function (k) { FIELDS[k].value = ''; });
+    refilter();
+    q.focus();
+  });
+
+  $('entries-filters').hidden = false;
+  loadState();
+  apply();
+})();
+</script>

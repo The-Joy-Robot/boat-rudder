@@ -48,6 +48,8 @@ static const ThemeDefaultEntry THEME_DEFAULTS[] = {
             .blog_list_item_categories = "#98ffdd",
             .blog_list_item_categories_hover = "#ffffff",
             .blog_list_item_date       = "#e68e4e",
+            .home_news_background      = "#000000",
+            .home_news_border          = "#00ffab",
             .footer_logo               = "#ffffff",
             .footer_logo_background    = "#000000",
             .body_background_epoch1    = "#241144",
@@ -102,6 +104,8 @@ static const ThemeDefaultEntry THEME_DEFAULTS[] = {
             .blog_list_item_categories = "#0076c0",
             .blog_list_item_categories_hover = "#000000",
             .blog_list_item_date       = "#00636a",
+            .home_news_background      = "#ffffff",
+            .home_news_border          = "#0009ac",
             .footer_logo               = "#ffffff",
             .footer_logo_background    = "#000000",
             .body_background_epoch1    = "#8dd3ff",
@@ -249,6 +253,22 @@ int cms_get_theme_colors(const char *key, CmsThemeColors *out) {
             copy_field(&colors, "blog-list-item-categories", out->blog_list_item_categories, sizeof(out->blog_list_item_categories));
             copy_field(&colors, "blog-list-item-categories-hover", out->blog_list_item_categories_hover, sizeof(out->blog_list_item_categories_hover));
             copy_field(&colors, "blog-list-item-date", out->blog_list_item_date, sizeof(out->blog_list_item_date));
+            // Not saved yet (a theme customized before the token existed):
+            // the blog cards' background, which the column used until then,
+            // so the column keeps its look until someone picks its own.
+            bson_iter_t news_iter;
+            if (bson_iter_init_find(&news_iter, &colors, "home-news-background"))
+                copy_field(&colors, "home-news-background", out->home_news_background,
+                           sizeof(out->home_news_background));
+            else
+                snprintf(out->home_news_background, sizeof(out->home_news_background), "%s",
+                         out->blog_list_item_background);
+            if (bson_iter_init_find(&news_iter, &colors, "home-news-border"))
+                copy_field(&colors, "home-news-border", out->home_news_border,
+                           sizeof(out->home_news_border));
+            else
+                snprintf(out->home_news_border, sizeof(out->home_news_border), "%s",
+                         out->blog_list_item_border);
             copy_field(&colors, "footer-logo", out->footer_logo, sizeof(out->footer_logo));
             copy_field(&colors, "footer-logo-background", out->footer_logo_background, sizeof(out->footer_logo_background));
             copy_field(&colors, "body-background-epoch1", out->body_background_epoch1, sizeof(out->body_background_epoch1));
@@ -320,6 +340,8 @@ int cms_update_theme_colors(const char *key, const CmsThemeColors *colors) {
                 "blog-list-item-categories", BCON_UTF8(colors->blog_list_item_categories),
                 "blog-list-item-categories-hover", BCON_UTF8(colors->blog_list_item_categories_hover),
                 "blog-list-item-date", BCON_UTF8(colors->blog_list_item_date),
+                "home-news-background", BCON_UTF8(colors->home_news_background),
+                "home-news-border", BCON_UTF8(colors->home_news_border),
                 "footer-logo", BCON_UTF8(colors->footer_logo),
                 "footer-logo-background", BCON_UTF8(colors->footer_logo_background),
                 "body-background-epoch1", BCON_UTF8(colors->body_background_epoch1),
@@ -509,6 +531,16 @@ bool cms_get_theme_home_blog_item_color_shown(const char *key, int epoch) {
 int cms_update_theme_home_blog_item_color_shown(const char *key, int epoch, bool shown) {
     if (epoch != EPOCH_MIDDLE) return -1;
     return update_theme_epoch_field(key, "home_blog_item_color", epoch, shown ? "1" : "0");
+}
+
+char *cms_get_theme_home_news_background(const char *key, int epoch) {
+    if (epoch != EPOCH_MIDDLE && epoch != EPOCH_MODERN) return strdup("");
+    return stored_epoch_field(key, "home_news_background", epoch);
+}
+
+int cms_update_theme_home_news_background(const char *key, int epoch, const char *filename) {
+    if (epoch != EPOCH_MIDDLE && epoch != EPOCH_MODERN) return -1;
+    return update_theme_epoch_field(key, "home_news_background", epoch, filename ? filename : "");
 }
 
 char *cms_get_theme_logo_font(const char *key) {

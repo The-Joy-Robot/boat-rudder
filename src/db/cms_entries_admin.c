@@ -87,6 +87,7 @@ static void parse_header_edit(const bson_t *doc, const CmsLanguageItem *langs,
                                size_t lang_count, CmsEntryEdit *out) {
     out->header_title_values   = calloc(lang_count, sizeof(char *));
     out->header_summary_values = calloc(lang_count, sizeof(char *));
+    out->header_edition_values = calloc(lang_count, sizeof(char *));
     out->header_author_name    = NULL;
     out->header_date[0]        = '\0';
     out->header_hide_author    = false;
@@ -98,6 +99,7 @@ static void parse_header_edit(const bson_t *doc, const CmsLanguageItem *langs,
         for (size_t i = 0; i < lang_count; i++) {
             out->header_title_values[i]   = strdup("");
             out->header_summary_values[i] = strdup("");
+            out->header_edition_values[i] = strdup("");
         }
         out->header_author_name = strdup("");
         return;
@@ -117,6 +119,7 @@ static void parse_header_edit(const bson_t *doc, const CmsLanguageItem *langs,
     for (size_t i = 0; i < lang_count; i++) {
         out->header_title_values[i]   = exact_lang_value(&header, "title", langs[i].code);
         out->header_summary_values[i] = exact_lang_value(&header, "summary", langs[i].code);
+        out->header_edition_values[i] = exact_lang_value(&header, "edition", langs[i].code);
     }
 
     if (bson_iter_init_find(&hiter, &header, "hide_author") && BSON_ITER_HOLDS_BOOL(&hiter))
@@ -277,9 +280,11 @@ void cms_entry_edit_free(CmsEntryEdit *entry, size_t lang_count) {
     for (size_t i = 0; i < lang_count; i++) {
         if (entry->header_title_values)   free(entry->header_title_values[i]);
         if (entry->header_summary_values) free(entry->header_summary_values[i]);
+        if (entry->header_edition_values) free(entry->header_edition_values[i]);
     }
     free(entry->header_title_values);
     free(entry->header_summary_values);
+    free(entry->header_edition_values);
     free(entry->header_author_name);
 
     for (size_t i = 0; i < entry->content_count; i++) {
@@ -391,7 +396,8 @@ int cms_update_entry_meta(const char *id_hex, const char *link, const char *type
 int cms_update_entry_header(const char *id_hex, const char *image_url, const char *date,
                              bool hide_author, bool comments_closed,
                              const CmsLanguageItem *langs, size_t lang_count,
-                             char *const *title_values, char *const *summary_values) {
+                             char *const *title_values, char *const *summary_values,
+                             char *const *edition_values) {
     if (!bson_oid_is_valid(id_hex, strlen(id_hex))) return -1;
 
     mongoc_collection_t *collection = mongodb_manager_get_collection(ENTRIES_COLLECTION);
@@ -415,6 +421,10 @@ int cms_update_entry_header(const char *id_hex, const char *image_url, const cha
         bson_append_utf8(&set_doc, key, -1, title_values[i], -1);
         snprintf(key, sizeof(key), "header.summary.%s", langs[i].code);
         bson_append_utf8(&set_doc, key, -1, summary_values[i], -1);
+        if (edition_values) {
+            snprintf(key, sizeof(key), "header.edition.%s", langs[i].code);
+            bson_append_utf8(&set_doc, key, -1, edition_values[i], -1);
+        }
     }
 
     int year, month, day;

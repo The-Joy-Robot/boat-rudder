@@ -266,7 +266,7 @@ A public, epoch-aware standalone page (not wrapped by `buildPageWebSite()`):
   `gallery-page-qr_epoch{-1,0}.html`) shows a **QR code** the reader scans with a phone, plus the
   link as text. The QR encodes `/qr/<code>`, a short link to `/gallery/<id>` (made absolute with
   `public_url`, or the request's `Host`), because the full gallery URL made the QR too dense to
-  fit a text browser's row. WML gets a WBMP image (`html/content/qr/gallery-<id>.wbmp`); epoch 0
+  fit a text browser's row. WML gets a WBMP image (`html/content/qr/gallery-<id>-<hash>.wbmp`); epoch 0
   gets Unicode half-block text, or Latin-1 block glyphs for its pre-Unicode readers (Cello, Line Mode, HTTP/0.9). See
   [qr-and-short-links.md](qr-and-short-links.md).
 

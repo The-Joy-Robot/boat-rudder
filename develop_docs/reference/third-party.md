@@ -4,8 +4,8 @@ What in this repository was not written for it from scratch: vendored source, da
 other vendors, external libraries it links against, and code ported from sibling projects. Keep
 this list current whenever something is vendored, ported or added as a dependency.
 
-Boat Rudder's own license is in [`LICENSE`](../../LICENSE) (all rights reserved; public for
-viewing and evaluation). Third-party components keep their own licenses.
+Boat Rudder's own license is in [`LICENSE`](../../LICENSE) (MIT; Spanish text in
+[`LICENCIA`](../../LICENCIA)). Third-party components keep their own licenses.
 
 ---
 
@@ -62,7 +62,7 @@ Font License 1.1). Fonts uploaded through the dashboard are the site operator's 
 | libmongoc 1.x (+ libbson) | yes | MongoDB | `pkg-config libmongoc-1.0` |
 | libsodium | yes | Argon2id, CSPRNG | `pkg-config libsodium` |
 | libqrencode | yes | QR matrices | `find_library(qrencode)` (no pkg-config file) |
-| libcurl | yes | Outgoing mail over SMTP(S) (`utils/mailer.c`) | `pkg-config libcurl` |
+| libcurl | yes | Outgoing mail over SMTP(S) (`utils/mailer.c`) and the Azure AI Translator calls (`utils/translator.c`) | `pkg-config libcurl` |
 | libm | yes | Math (image scaling) | linked explicitly |
 | libmaxminddb | **optional** | GeoIP country lookup; defines `HAVE_MAXMINDDB` | `pkg-config libmaxminddb` |
 

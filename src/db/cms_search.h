@@ -18,6 +18,7 @@ typedef struct {
     char *type;          // "blog" | "page"
     char *title;         // header title, or the entry's first title block
     char  date[16];      // "YYYY-MM-DD" ("" for none)
+    char *image_url;     // header.image_url as stored (no size suffix), "" for none
     // A plain-text excerpt around the first match: before + match + after.
     // The match is the text as written in the entry (its own capitals).
     char *before;

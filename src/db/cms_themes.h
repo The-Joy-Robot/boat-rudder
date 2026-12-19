@@ -47,6 +47,9 @@ typedef struct {
     char blog_list_item_categories[8];  // category tag color/background
     char blog_list_item_categories_hover[8]; // category tag color, :hover (epoch 2/3 - see below)
     char blog_list_item_date[8];        // blog listing card byline date
+    char home_news_background[10];      // "#rrggbb[aa]" - the home page's "Previous news" column
+                                         // (digest layout), epochs 2/3; alpha 0 = none on epoch 2
+    char home_news_border[8];           // that column's border, epochs 2/3
     char footer_logo[8];                // footer bar "Boat Rudder" text color (epoch 3 only)
     char footer_logo_background[10];    // "#rrggbb[aa]" - footer bar background behind that text (epoch 3 only)
     char body_background_epoch1[8];     // page body background, epoch 1 only - see below
@@ -251,6 +254,16 @@ int cms_update_theme_home_blog_item_background(const char *key, int epoch, const
 // ready, 0 on success.
 bool cms_get_theme_home_blog_item_color_shown(const char *key, int epoch);
 int cms_update_theme_home_blog_item_color_shown(const char *key, int epoch, bool shown);
+
+// The background image of the home page's "Previous news" column (the
+// digest layout's news column, home_news.c) for epoch 2 and 3, like the home
+// blog list's: a bare filename under html/content/themes/<key>/home-news/
+// epoch<N>/, in db.themes.home_news_background.<epoch field>, "" for none
+// (the column's color alone). get returns a malloc'd string ("" for any
+// other epoch); update returns -1 for any other epoch, on a DB error, or if
+// mongodb is not ready, 0 on success.
+char *cms_get_theme_home_news_background(const char *key, int epoch);
+int cms_update_theme_home_news_background(const char *key, int epoch, const char *filename);
 int cms_update_theme_logo(const char *key, int epoch, const char *html);
 
 // The theme's chosen font-family for the epoch 3 navbar logo text (the

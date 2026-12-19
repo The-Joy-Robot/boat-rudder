@@ -27,10 +27,16 @@ int generate_youtube_qr_wbmp(const char *youtube_url, const char *html_root);
 void youtube_qr_wbmp_web_path(const char *video_id, char *out, size_t out_size);
 
 // Generate a WBMP QR code for any text, cached at out_path on disk.
-// web_path: output web-accessible path (e.g. /content/qr/gallery-ID.wbmp)
-// fs_path:  filesystem path to write the file
+// fs_path: filesystem path to write the file (see qr_wbmp_web_path())
 // Returns 0 on success.
 int generate_qr_wbmp(const char *text, const char *fs_path);
+
+// Web path of the cached WBMP QR `name` ("gallery-<id>", "image-<code>"):
+// "/content/qr/<name>-<hash of text>.wbmp", so a QR whose text changes (the
+// site's public_url did) gets a new file instead of the stale cached one.
+// `text` NULL leaves the hash out: pass that for a text built from the
+// request's Host, or a client sending made-up hosts would add a file each.
+void qr_wbmp_web_path(const char *name, const char *text, char *out, size_t out_size);
 
 // Generate a QR code as Unicode half-block art for any text - two QR rows
 // packed into one output row inside a <pre> block (cells that are neither

@@ -39,10 +39,16 @@
 // collection into `users`. Called once at startup.
 void cms_comments_ensure_indexes(void);
 
-// A published blog entry by link: its id (24 hex), whether comments are
+// A published entry of a section (blog, news - entry_section.h) by link -
+// the entries that take comments: its id (24 hex), whether comments are
 // closed on it (entries.comments_closed) and its title in `lang`
 // (malloc'd into *title when non-NULL). Returns 1 if found, 0 otherwise.
 int cms_comments_blog_entry(const char *link, const char *lang, char id_hex[25], bool *closed, char **title);
+
+// The path of the section the entry `link` is in - "/news" for a news
+// entry - for the links and emails comments build to it; "/blog" when it
+// can't be told. Never NULL (points into ENTRY_SECTIONS).
+const char *cms_comments_entry_path(const char *link);
 
 // Marks a challenge nonce used until `expires_at` (unix time). Returns 0 the
 // first time, 1 if it was already used, -1 on a DB error.

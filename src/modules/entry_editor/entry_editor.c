@@ -1,6 +1,7 @@
 #include "entry_editor.h"
 #include "entry_editor_blocks.h"
 #include "../../utils/generate_url_theme.h"
+#include "../../utils/entry_section.h"
 #include "../../utils/http_utils.h"
 #include "../../utils/read_file.h"
 #include "../../utils/request_theme.h"
@@ -45,10 +46,20 @@ static char *render_meta_sidebar(const CmsEntryEdit *entry, const CmsCategoryIte
 
     char *result = NULL;
     if (options) {
-        const char *page_selected = strcmp(entry->type, "page") == 0 ? " selected" : "";
-        const char *blog_selected = strcmp(entry->type, "blog") == 0 ? " selected" : "";
+        // Page, then each section's type (Blog, News - entry_section.h).
+        char *types = render_template("          <option value=\"page\"%s>Page</option>\n",
+                                      strcmp(entry->type, "page") == 0 ? " selected" : "");
+        for (size_t i = 0; types && i < ENTRY_SECTION_COUNT; i++) {
+            char *option = render_template("          <option value=\"%s\"%s>%s</option>\n",
+                                           ENTRY_SECTIONS[i].type,
+                                           strcmp(entry->type, ENTRY_SECTIONS[i].type) == 0 ? " selected" : "",
+                                           ENTRY_SECTIONS[i].name);
+            types = option ? str_append(types, option) : NULL;
+            free(option);
+        }
         const char *enabled_checked = entry->enabled ? " checked" : "";
-        result = render_template(tpl, entry->link, page_selected, blog_selected, options, enabled_checked);
+        result = types ? render_template(tpl, entry->link, types, options, enabled_checked) : NULL;
+        free(types);
     }
 
     free(options);
@@ -70,18 +81,32 @@ static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageI
         return NULL;
     }
 
+    // A news entry's edition line (header.edition), which only the home
+    // page's featured news shows - no other type has a field for it.
+    bool is_news = entry->type && strcmp(entry->type, "news") == 0;
+    char *edition_tpl = is_news ? load_template("dashboard/entries/editor/header-edition_epoch%d.html", epoch)
+                                : NULL;
+
     char *panels = strdup("");
     for (size_t i = 0; panels && i < lang_count; i++) {
+        char *edition = NULL;
+        if (edition_tpl && entry->header_edition_values) {
+            char encoded[1024];
+            html_encode(encoded, entry->header_edition_values[i], sizeof(encoded));
+            edition = render_template(edition_tpl, encoded);
+        }
         char *panel = render_template(panel_tpl, langs[i].code, entry->header_title_values[i],
-                                       entry->header_summary_values[i]);
+                                       entry->header_summary_values[i], edition ? edition : "");
         panels = panel ? str_append(panels, panel) : NULL;
         free(panel);
+        free(edition);
     }
+    free(edition_tpl);
 
     const char *author_name = entry->header_author_name ? entry->header_author_name : "";
     const char *hide_author = entry->header_hide_author ? "checked" : "";
-    // Blog entries only: pages never take comments.
-    const char *closed = !entry->type || strcmp(entry->type, "blog") != 0 ? ""
+    // A section's entries only (blog, news): pages never take comments.
+    const char *closed = !entry_section_for_type(entry->type) ? ""
         : entry->comments_closed
             ? "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" checked onchange=\"setContentChanged()\"> Close comments</label>"
             : "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" onchange=\"setContentChanged()\"> Close comments</label>";

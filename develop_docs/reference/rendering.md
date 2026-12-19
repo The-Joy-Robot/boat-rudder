@@ -167,11 +167,11 @@ Each visual component has one HTML template per epoch, named `<component>_epoch<
   (epoch -1/0: 6 `%s` - link, title, summary, author, categories, date; epoch 1/2/3: 7 `%s` -
   thumbnail image, link, title, summary, author, categories, date - the one difference being the
   thumbnail, which epoch 0/WML cannot show regardless of layout); `home-blog/empty_epoch<N>.html`,
-  a static "No blog entries found" message rendered instead of `items` when there are no blog
+  a static "No entries found" message rendered instead of `items` when there are no blog
   entries. Category tags reuse `elements/category/category_epoch<N>.html` items, concatenated
   without the `entry-categories` wrapper. See "Home blog list" below.
 - `home-blog/` - `home-blog_epoch<N>.html` (2 `%s`: heading, items) and `home-blog/empty_epoch<N>.html`
-  (static "No blog entries found"), the `/blog` page wrapper and empty state. Items reuse
+  (static "No entries found"), the `/blog` page wrapper and empty state. Items reuse
   `home-blog/home-blog-item_epoch<N>.html` (same placeholders/category rendering as the home
   blog list). See "Blog list" below.
 - `page/` - `page_epoch<N>.html`, the generic page shell for non-home routes (`/login`,
@@ -340,6 +340,9 @@ http_router.c  (route == "/page/<link>" or "/blog/<link>")
   │     │     same lang resolution, plus a parallel category_links[] of
   │     │     "/blog/category/<slugify(name)>" URLs; no categories -> category_count == 0
   │     │
+  │     ├─ entry_edit_button(&entry, epoch)            (epoch 3, editors only - see "Edit button")
+  │     │     entry/entry-edit_epoch3.html, prepended to the content
+  │     │
   │     ├─ entry_page(&entry, epoch)                   ── src/modules/entry_page/entry_page.c
   │     │     │  Note: the header (image, title, summary) is NOT rendered here -
   │     │     │  it is used only for the blog/home listing thumbnails.
@@ -356,7 +359,7 @@ http_router.c  (route == "/page/<link>" or "/blog/<link>")
   │           current_url = "/blog" for blog entries, "/page/<link>" for pages
   │           uses page/page-entry_epoch{2,3}.html, falling back to page_epoch<N>.html
   │
-  └─ build_epoch_response(body, draft ? "Cache-Control: no-store" : "", epoch)
+  └─ build_epoch_response(body, draft || edit button ? "Cache-Control: no-store" : "", epoch)
 ```
 
 **Drafts.** An entry with `enabled: false` is a draft. Anonymous visitors get `404`. A visitor
@@ -364,6 +367,14 @@ holding any valid dashboard session (`viewer_can_preview_drafts()`) gets the pag
 `[Draft] …` and sent with `Cache-Control: no-store`, so authors can preview from the editor
 through the real public URL. Draft entries never appear in the home or `/blog` listings
 (those still filter on `enabled: true`).
+
+**Edit button.** On epoch 3, a signed-in visitor who could save the entry in the editor sees an
+"Edit" button over it (`entry/entry-edit_epoch3.html`, taking the entry's id) linking to
+`/dashboard/entries/<id>/edit`. `request_user_may_edit_entry()` (http_router.c) follows the
+editor's own `can_edit_entry()` rule minus the Observador, who can open the editor but save
+nothing: an Administrador on any entry, an Autor on a blog entry whose `created_by` is theirs
+(`CmsEntry.created_by`, `request_user_id()`). That page is personal, so it goes out with
+`Cache-Control: no-store`, like a draft.
 
 `cms_get_entry_by_link()`'s query has no `type` filter; `serve_cms_entry()` 404s unless `entries.type` matches the route's `expected_type` -
 `"page"` for `/page/<link>`, `"blog"` for `/blog/<link>`. This keeps a single canonical URL per
@@ -572,6 +583,12 @@ for epoch 3, `.gif` for epoch 2, `-s.gif` (small) for epoch 1, and no icon at al
 epochs -1/0, whose templates keep it inside a comment. Note the theme segment is hardcoded
 (`/themes/dark/...` in `render_social_networks()`), so this block type does not follow the
 request's theme.
+
+The icons shipped (`<icon>` values offered by the editor's Network picker): `youtube`,
+`instagram`, `linkedin`, `twitter`, `facebook`, `tiktok`, `github`, `twitch` and `website`
+(a globe under "www", for a personal or project site). A new one needs all three files -
+`<icon>.svg`, `<icon>.gif` (20x20) and `<icon>-s.gif` (16x16) - in every theme's
+`assets/social-networks/`, plus an `<option>` in `blocks/social-networks_epoch3.html`.
 
 Epoch 0 shows the raw URL as the link text rather than the display name (`the block's `%1$s`
 argument used twice, for `href` and the visible text) - since the requesting browser almost
@@ -885,7 +902,7 @@ home_blog(epoch, lang)                          ── src/modules/blog_list/blo
   │     resolves header.* and categories[] to `lang`, reusing the same
   │     resolve_header_fields()/resolve_category_names() helpers as cms_get_entry_by_link()
   │
-  ├─ if count == 0: home-blog/empty_epoch<N>.html ("No blog entries found")
+  ├─ if count == 0: home-blog/empty_epoch<N>.html ("No entries found")
   │
   └─ for each item: home-blog-item_epoch<N>.html
         link        -> "/blog/<item.link>"
@@ -899,6 +916,103 @@ home_blog(epoch, lang)                          ── src/modules/blog_list/blo
 `cms_get_blog_entries()` allocates a fixed-size array of that length and never grows it. On a
 DB error or if MongoDB is not ready, it returns `*out_count == 0` and the empty-state template
 is shown - the home blog list is decorative and must never fail the home page.
+
+### Sections: the blog and the news
+
+`src/utils/entry_section.c` lists the kinds of entry published as dated articles, each its own
+**section** of the site:
+
+| `entries.type` | Path | Name (listing heading, dashboard) | Home heading |
+|---|---|---|---|
+| `blog` | `/blog` | Blog | Latest Blog Posts |
+| `news` | `/news` | News | Latest News |
+
+Every section works the same way, from one code path that takes the section
+(`serve_section()` in `http_router.c`, `blog_list()`, `category_menu_render()`,
+`category_ranking_sort()`):
+
+- `<path>` paged listing, `<path>/category/<slug>`, `<path>/categories`, `<path>/<link>`, the
+  comment routes `<path>/<link>/comments` and WAP's `<path>/<link>/comment` - everything below,
+  written for `/blog`, holds for `/news`.
+- **Categories are shared**: one `entry_categories` collection. A section's bar and full list show
+  only the categories some published entry of that section carries
+  (`cms_section_category_ids()`), ranked by that section's visits (one ranking per section).
+  An entry's category tags link to its own section's listing.
+- **An entry under the wrong path**: `/blog/<link>` of a news entry (or the other way round)
+  answers **301** to the right one (`build_permanent_redirect_response()`) - what keeps links to
+  a blog post that became news working. A page under a section's path is a `404`.
+- Comments, search (labelled *Blog* / *News* with the date), the analytics (route group and
+  `entry_type` `news`), related articles and the article index cover every section.
+- The home shows one list per section, in that order, each hidden by its own
+  `site_settings.hide_home_<type>`; a section after the first with nothing published shows no
+  list.
+- An Autor still creates and edits only `blog` entries; an Administrador picks the type in the
+  editor's *Settings → Type* (`page`, `blog`, `news` - any other value is stored as `page`).
+
+`scripts/migrations/2026-11-30-news-type.js` turns the blog entries of one category into news
+(their visit history with them), for a site that kept its news as blog posts.
+
+### Home layouts: classic and digest
+
+`site_settings.home_layout` picks how `/` is laid out (*Settings → Home page → Layout*). It is
+absent - **classic** - on every site that never sets it, which keeps that site's home page
+byte for byte as it was.
+
+| Layout | Page template | Regions |
+|---|---|---|
+| `classic` (default) | `page/page-home_epoch<N>.html` | menu, banner, home content, one list per section |
+| `digest` | `page/page-home-digest_epoch<N>.html` | menu, banner, **featured news**, home content, **columns** |
+
+The **digest** layout is for a site that publishes its news as a periodic summary (one entry
+per fortnight covering several topics). `buildHomeWebSite()` (`orchestrator.c`) uses it when
+`cms_get_home_layout_digest()` is true and the news is not hidden
+(`site_settings.hide_home_news`), and makes one query for it:
+
+```
+cms_get_blog_entries(lang, "news", 0, 1 + HOME_DIGEST_NEWS_SIDE_LIMIT)  ── 5 entries
+  │
+  ├─ none published ──► the classic layout (never an empty digest)
+  │
+  ├─ [0]    home_news_featured()   home-news/home-news-featured_epoch<N>.html
+  │           masthead: {{SITE_NAME}} · header.edition (or "News") · date
+  │           title, the whole summary (text_excerpt() caps it at 900 bytes; 120 on WML),
+  │           categories, "Continue reading", the cover (home-news-featured-image_epoch<N>.html)
+  │
+  ├─ home_content_page()           the "/" page entry, under the featured news ("" when the
+  │                                site has none - not home_content()'s placeholder list)
+  │
+  └─ columns
+       ├─ main: home_blog_limited(HOME_DIGEST_BLOG_LIMIT)   4 blog cards + "More posts"
+       │        ("" with hide_home_blog)                    (home-blog/home-blog-more_epoch<N>.html)
+       ├─ side: home_news_previous(items [1..4])            "Previous news" + "All news"
+       │        (WML: 3)                                    (home-news-side*, home-news-side-image)
+       └─ home_news_columns()                               home-news/home-news-columns_epoch<N>.html
+            with only one news entry there is no column: the blog list alone takes the slot
+```
+
+The featured entry is never repeated in the column, and the classic "Latest News" list is not
+rendered. Per epoch:
+
+- **3** - `.boat-rudder-home-columns` is a CSS grid (blog | 310px news column, sticky); the news
+  column comes **first in the markup** and `grid-column` puts it on the right, so below 900px it
+  sits between the featured news and the blog. The wrapper also carries `.boat-rudder-home-blog`,
+  so the blog list's background (and the theme customizer's image for it) paints behind both
+  columns. With the blog hidden, `--side-only` gives the column the full width.
+- **2** - the same two columns as a table no wider than 750px (blog 510 + 15 + news 225), no CSS,
+  centred in a full-width table that paints the blog list's background behind both
+  (`blog_list_background_attr()`: the theme customizer's image, else the `background` the theme's
+  `home-blog_epoch2.html` carries). Beside the news the blog list takes
+  `home-news/home-news-blog_epoch2.html` - no background, no fixed width - instead of the theme's
+  600px `home-blog_epoch2.html` (`home_blog_limited(..., in_columns)`). The featured news is a
+  750px table with the cover on the right, `bgcolor` the home content color.
+- **1, 0, WML** - one column in markup order: featured, previous news (a list of links), blog.
+  WML's deck is paginated as usual ([WML pagination](#wml-pagination)).
+
+The new templates live in `html/templates/` only (no theme overrides them yet), and every one
+takes its arguments by position - the shared ones first, then epoch 1-2's colors - so a text
+epoch's template never leaves a gap: see [templates-catalog.md](templates-catalog.md).
+`header.edition` (a news entry's masthead line, [data-model.md](data-model.md)) is set in the
+entry editor.
 
 ### Blog list (`/blog`, `/blog/category/<slug>`)
 
@@ -925,7 +1039,7 @@ http_router.c  (route == "/blog" or "/blog/category/<slug>")
   │     │       .sort({ "header.date": -1 }).skip((page - 1) * 10).limit(BLOG_LIST_LIMIT)
   │     │     (the category variant adds { categories: {$in: [ObjectId(cat_id)]} })
   │     │
-  │     ├─ if count == 0: home-blog/empty_epoch<N>.html ("No blog entries found")
+  │     ├─ if count == 0: home-blog/empty_epoch<N>.html ("No entries found")
   │     │
   │     ├─ for each item: home-blog/home-blog-item_epoch<N>.html (reused, same as
   │     │     home blog list - link -> "/blog/<item.link>", categories, etc.)
@@ -1024,6 +1138,28 @@ used to carry no visible text either; it has since been flattened to the same pl
 separator into the item template instead - that leaves one dangling after the last category,
 which is what epoch 0 used to do.
 
+### Content (`/content`)
+
+`content_page()` (`src/modules/content_page/`) puts what the site publishes in one place, in
+every epoch: a search form that submits to `/search` (the same hidden fields as the search page's
+own, `search_hidden_fields()`), then - one under the other - the newest `CONTENT_LIST_LIMIT` (5)
+**News**, **Blog** posts and **Pages**, newest `header.date` first (`cms_get_blog_entries()` for
+each type). On epochs 1-3 it looks like the blog list: each entry is the blog's own card
+(`blog_card_render()`, `home-blog/home-blog-item_epoch<N>.html` - or `home-blog-item-noimage`
+for an entry without a picture) with the summary cut to 160 bytes by `text_excerpt()` and a byline
+of author, categories and date (a page shows neither, nor its type). On epoch 3 a page takes
+the compact card instead (`BlogCard.compact`: `home-blog-item-compact_epoch3.html`, or
+`home-blog-item-compact-noimage` - a 120x90 picture, 80x60 on narrow screens, no byline, less
+padding), since a page has nothing for the byline; the whole sits in the blog's
+container under a "Content" heading (`blog_list_frame()`), in the full-width blog layout
+(`buildBlogListWebSiteAtUrl()`). On epochs 0 and -1 each row is `search/search-item_epoch<N>.html`
+(link, title, the date - nothing for a page -, the summary - WML leaves it out). Text is escaped with
+`search_escape()`. News and blog end with "View all" to their listing; pages have no listing. The home page's own entry (`/`) and the maintenance page
+(`site_settings.under_construction_page`) are not listed; a kind with nothing published shows no
+list. Like `/search` it is site content, so maintenance mode stands in for it. Templates:
+`content/` ([templates-catalog.md](templates-catalog.md)); a menu item pointing at `/content` is
+added from the menu admin.
+
 ### Menu (all pages)
 
 The nav bar (`modules/menu/menu.c`, used by both `buildHomeWebSite()` and `buildPageWebSite()`)
@@ -1048,7 +1184,7 @@ menu(current_url, epoch)                        ── src/modules/menu/menu.c
 Besides the items, `menu()` assembles:
 
 - **Logo / title** - from the theme's per-epoch logo config (`themes.logo`, see
-  [themes.md](themes.md#5-banner-footer-and-logo-per-theme-per-epoch)), falling back to the
+  [themes.md](themes.md#5-banner-footer-logo-and-home-blog-per-theme-per-epoch)), falling back to the
   legacy raw logo, then to `menu-logo_epoch<N>.html`; on epoch 3 the title is text (site name or
   custom text in a chosen font) or an image. Omitted on the home page, where the banner stands
   in for it. On WML, `menu()` itself puts a `<br>` after any non-empty logo (unless it already
@@ -1089,7 +1225,13 @@ would (`cms_get_entry_by_link()`), rich text reduced to plain text (tags dropped
 decoded), and kept only if the query is really there - so `<span` never matches markup. The
 first place it appears gives the excerpt: about 70 bytes before and 110 after, cut on words,
 the match wrapped in `search-mark_epoch<N>.html`. At most 30 results. A page whose `link` is `/`
-(the home entry) links to `/`.
+(the home entry) links to `/`. On epochs 1-3 the page looks like the blog list, as `/content`
+does: each result is the blog's card (`blog_card_render()`) - the entry's picture
+(`header.image_url`; `home-blog-item-noimage` without one), the title, the text around the
+match, and "Blog"/"News" with the date in the byline (nothing for a page; on epoch 3 a page takes
+the compact card, as in `/content`) - in the blog's container under a
+"Search" heading, in the full-width blog layout. On epochs 0 and -1 a result is
+`search/search-item_epoch<N>.html`, with no picture.
 
 **Forms on old browsers**: pages for epoch 0/1 and WML go out in ISO-8859-1, so their forms
 come back in it; a query that isn't valid UTF-8 is read as Latin-1. A form's `action` isn't

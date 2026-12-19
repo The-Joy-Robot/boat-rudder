@@ -427,7 +427,8 @@ static char *build_redirect_body(const char *location, int epoch) {
     return body;
 }
 
-static char *redirect_response_to(const char *location, const char *extra_headers, int epoch) {
+static char *redirect_response_to(const char *location, const char *extra_headers, int epoch,
+                                  const char *status_line) {
     char *body = build_redirect_body(location, epoch);
     if (!body) return NULL;
 
@@ -441,7 +442,7 @@ static char *redirect_response_to(const char *location, const char *extra_header
     size_t body_len = strlen(body);
 
     int header_len = snprintf(NULL, 0,
-        "HTTP/1.1 302 Found\r\n"
+        "HTTP/1.1 %s\r\n"
         "Location: %s\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
@@ -449,7 +450,7 @@ static char *redirect_response_to(const char *location, const char *extra_header
         SECURITY_HEADERS
         "Connection: close\r\n"
         "\r\n",
-        location, content_type, body_len, extra_headers);
+        status_line, location, content_type, body_len, extra_headers);
     if (header_len < 0) {
         free(body);
         return NULL;
@@ -462,7 +463,7 @@ static char *redirect_response_to(const char *location, const char *extra_header
     }
 
     snprintf(response, (size_t)header_len + 1,
-        "HTTP/1.1 302 Found\r\n"
+        "HTTP/1.1 %s\r\n"
         "Location: %s\r\n"
         "Content-Type: %s\r\n"
         "Content-Length: %zu\r\n"
@@ -470,7 +471,7 @@ static char *redirect_response_to(const char *location, const char *extra_header
         SECURITY_HEADERS
         "Connection: close\r\n"
         "\r\n",
-        location, content_type, body_len, extra_headers);
+        status_line, location, content_type, body_len, extra_headers);
 
     memcpy(response + header_len, body, body_len + 1);
     free(body);
@@ -478,15 +479,24 @@ static char *redirect_response_to(const char *location, const char *extra_header
     return response;
 }
 
-char *build_redirect_response(const char *location, const char *extra_headers, int epoch) {
+static char *tagged_redirect(const char *location, const char *extra_headers, int epoch,
+                             const char *status_line) {
     // The Location header needs a Host-less request's ?site= as much as the
     // links do (see utils/request_site.h) - retrofit_body_for_epoch() only
     // reaches the body.
     char *tagged = request_site_tag_location(location);
     if (!tagged) return NULL;
-    char *response = redirect_response_to(tagged, extra_headers, epoch);
+    char *response = redirect_response_to(tagged, extra_headers, epoch, status_line);
     free(tagged);
     return response;
+}
+
+char *build_redirect_response(const char *location, const char *extra_headers, int epoch) {
+    return tagged_redirect(location, extra_headers, epoch, "302 Found");
+}
+
+char *build_permanent_redirect_response(const char *location, int epoch) {
+    return tagged_redirect(location, "", epoch, "301 Moved Permanently");
 }
 
 char *build_json_response_status(const char *json_body, const char *status_line) {

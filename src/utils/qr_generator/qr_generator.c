@@ -3,6 +3,7 @@
 #include "../../utils/log.h"
 #include "../../utils/wbmp_writer.h"
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -323,6 +324,18 @@ int generate_youtube_qr(const char *youtube_url, const char *html_root) {
 /* write_wbmp() itself now lives in ../wbmp_writer.h - shared with the logo
    image-to-WBMP converter (image_convert.c). */
 
+void qr_wbmp_web_path(const char *name, const char *text, char *out, size_t out_size) {
+    if (!text) {
+        snprintf(out, out_size, "/content/qr/%s.wbmp", name);
+        return;
+    }
+    // FNV-1a: it only tells apart the few texts one name ever has.
+    uint32_t hash = 2166136261u;
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++)
+        hash = (hash ^ *p) * 16777619u;
+    snprintf(out, out_size, "/content/qr/%s-%08x.wbmp", name, (unsigned)hash);
+}
+
 int generate_qr_wbmp(const char *text, const char *fs_path) {
     struct stat st;
     if (stat(fs_path, &st) == 0) {
@@ -381,7 +394,7 @@ int generate_qr_wbmp(const char *text, const char *fs_path) {
 // the code is.
 static void write_qr_footer(char **pp, int grid) {
     static const char LINE1[] = "More information on how to configure your text font to view";
-    static const char LINE2[] = "QR codes at http://theretrocenter.com/page/text-browsers";
+    static const char LINE2[] = "QR codes at http://boatrudder.thejoyrobot.com/page/text-browsers";
     int len1 = (int)(sizeof(LINE1) - 1);
     int len2 = (int)(sizeof(LINE2) - 1);
 
