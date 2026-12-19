@@ -2,18 +2,18 @@
     <h2>%s</h2>
     <form method="POST" action="/dashboard/settings/themes/%s/%s/%s" class="boat-rudder-dashboard__form boat-rudder-card">
       <div class="boat-rudder-dashboard__form-row">
-        <label><input type="radio" name="mode" value="text" %s> Logo en fuente</label>
-        <label><input type="radio" name="mode" value="image" %s> Subir Imagen</label>
+        <label><input type="radio" name="mode" value="text" %s> Text logo</label>
+        <label><input type="radio" name="mode" value="image" %s> Upload image</label>
       </div>
 
       <fieldset class="boat-rudder-dashboard__logo-mode" data-mode="text" %s>
-        <legend>Logo en fuente</legend>
+        <legend>Text logo</legend>
         <div class="boat-rudder-dashboard__form-row">
-          <label for="logo-text-%s">Texto</label>
+          <label for="logo-text-%s">Logo text</label>
           <input class="boat-rudder-input" type="text" id="logo-text-%s" name="text" value="%s">
         </div>
         <div class="boat-rudder-dashboard__form-row">
-          <label for="logo-font-%s">Fuente</label>
+          <label for="logo-font-%s">Font</label>
           <select class="boat-rudder-input" id="logo-font-%s" name="font">
             <option value="">Default (Milonga)</option>
 %s
@@ -22,7 +22,7 @@
       </fieldset>
 
       <fieldset class="boat-rudder-dashboard__logo-mode" data-mode="image" %s>
-        <legend>Subir Imagen</legend>
+        <legend>Upload image</legend>
         <div class="boat-rudder-dashboard__asset-field">
           <div class="boat-rudder-dashboard__asset-head">
             <strong>Navbar logo</strong>

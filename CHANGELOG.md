@@ -4,6 +4,14 @@ All notable changes to Boat Rudder, newest first. Each `## vX.Y.Z` section is on
 `scripts/release.sh` publishes it as that release's notes on GitHub, and the dashboard's
 Updates page shows them. Changes not released yet go under `## Unreleased
 
+## Unreleased
+
+### Theme customizer
+
+**Fixed**
+- The Logo panel of the Modern epoch is in English, like the rest of the dashboard: its options
+  and fields were still in Spanish.
+
 ## v0.0.9
 
 ### News

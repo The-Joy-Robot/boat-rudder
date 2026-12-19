@@ -23,25 +23,31 @@ ANNOTATE_JS = """
     const el = document.querySelector(m.sel);
     if (!el) { missing.push(m.sel); return; }
     const r = el.getBoundingClientRect();
-    const pad = m.pad ?? 4;
+    // `inset` keeps the whole box, border included, that many pixels inside
+    // the element (negative: outside it), so neighbours' boxes never cross.
+    // [x, y] sets the two directions apart.
+    const inset = m.inset === undefined ? null : [].concat(m.inset, m.inset);
+    const pad = inset ? -inset[0] : (m.pad ?? 4), padY = inset ? -inset[1] : pad;
     const box = document.createElement('div');
     box.className = 'br-doc-mark';
     Object.assign(box.style, {
       position: 'absolute', zIndex: 2147483646, pointerEvents: 'none',
-      left: (r.left + scrollX - pad) + 'px', top: (r.top + scrollY - pad) + 'px',
-      width: (r.width + pad * 2) + 'px', height: (r.height + pad * 2) + 'px',
+      left: (r.left + scrollX - pad) + 'px', top: (r.top + scrollY - padY) + 'px',
+      width: (r.width + pad * 2) + 'px', height: (r.height + padY * 2) + 'px',
+      boxSizing: inset ? 'border-box' : 'content-box',
       border: '3px solid #ffb000', borderRadius: '6px',
       boxShadow: '0 0 0 2px rgba(0,0,0,.6)'
     });
     const tag = document.createElement('div');
     tag.className = 'br-doc-mark';
     tag.textContent = String(m.n ?? (i + 1));
-    // Where the badge goes: 'tl' (top-left corner, default), 'below',
+    // Where the badge goes: 'tl' (top-left corner, default), 'above', 'below',
     // 'left', 'right' or 'inside' (top-left, inside the box).
     const pos = m.pos ?? 'tl';
     const cx = r.left + r.width / 2 - 14, cy = r.top + r.height / 2 - 14;
-    let left = r.left - pad - 14, top = r.top - pad - 14;
-    if (pos === 'below')  { left = cx; top = r.bottom + pad + 4; }
+    let left = r.left - pad - 14, top = r.top - padY - 14;
+    if (pos === 'above')  { left = cx; top = r.top - padY - 32; }
+    if (pos === 'below')  { left = cx; top = r.bottom + padY + 4; }
     if (pos === 'left')   { left = r.left - pad - 34; top = cy; }
     if (pos === 'right')  { left = r.right + pad + 6; top = cy; }
     if (pos === 'inside') { left = r.left + 6; top = r.top + 6; }
@@ -50,8 +56,9 @@ ANNOTATE_JS = """
     Object.assign(tag.style, {
       position: 'absolute', zIndex: 2147483647, pointerEvents: 'none',
       left: Math.max(2, left) + 'px', top: Math.max(2, top) + 'px',
-      width: '28px', height: '28px', lineHeight: '28px', textAlign: 'center',
-      background: '#ffb000', color: '#111', font: 'bold 16px sans-serif',
+      width: '28px', height: '28px', textAlign: 'center',
+      // The line height goes inside the shorthand: `font` resets it.
+      background: '#ffb000', color: '#111', font: 'bold 16px/28px sans-serif',
       borderRadius: '50%', boxShadow: '0 0 0 2px #111'
     });
     document.body.appendChild(box);

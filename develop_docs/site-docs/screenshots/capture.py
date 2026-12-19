@@ -64,7 +64,7 @@ def guide_entries_list(s):
     new = tag_by_text(s, "a,button", "New entry", "new")
     s.shot("guide-entries-list", [
         {"sel": new},
-        {"sel": "tbody tr:first-child .boat-rudder-badge", "pos": "left"},
+        {"sel": "tbody tr:first-child .boat-rudder-badge", "pos": "right"},
         {"sel": "tbody tr:first-child td:last-child", "pad": 2},
     ], clip={"x": 0, "y": 76, "width": 1440, "height": 520})
 
@@ -85,17 +85,17 @@ def guide_editor_overview(s):
 
 def guide_editor_topbar(s):
     editor(s)
-    back = tag_by_text(s, ".boat-rudder-entry-editor__topbar a", "Dashboard", "back")
+    back = tag_by_text(s, ".boat-rudder-entry-editor__topbar a", "Entries", "back")
     view = tag_by_text(s, ".boat-rudder-entry-editor__topbar button, .boat-rudder-entry-editor__topbar a", "View post", "view")
     s.shot("guide-editor-topbar", [
-        {"sel": back, "pos": "below"},
-        {"sel": view, "pos": "below"},
-        {"sel": "#editor-save-btn", "pos": "below"},
-        {"sel": tag_parent(s, "#autosave-switch", "autosave"), "pos": "below"},
-        {"sel": tag_parent(s, "#publish-switch", "publish"), "pos": "below"},
-        {"sel": "#editorTheme", "pos": "below"},
-        {"sel": tag_parent(s, ".boat-rudder-entry-editor__lang-btn", "langs"), "pos": "below"},
-        {"sel": "#editorSettingsBtn", "pos": "below"},
+        {"sel": back, "pos": "below", "inset": -4, "dx": 36},
+        {"sel": view, "pos": "below", "inset": -4},
+        {"sel": "#editor-save-btn", "pos": "below", "inset": -4},
+        {"sel": tag_parent(s, "#autosave-switch", "autosave"), "pos": "below", "inset": -4},
+        {"sel": tag_parent(s, "#publish-switch", "publish"), "pos": "below", "inset": -4},
+        {"sel": "#editorTheme", "pos": "below", "inset": -4},
+        {"sel": tag_parent(s, ".boat-rudder-entry-editor__lang-btn", "langs"), "pos": "below", "inset": -4},
+        {"sel": "#editorSettingsBtn", "pos": "below", "inset": -4},
     ], clip={"x": 0, "y": 0, "width": 1440, "height": 96})
 
 
@@ -104,9 +104,10 @@ def guide_editor_block_open(s):
     s.page.locator('#entryBlocks .boat-rudder-entry-editor-block[data-type="image"]').first.click()
     s.page.wait_for_timeout(800)
     s.shot("guide-editor-block-open", [
-        {"sel": ".boat-rudder-entry-editor-block--editing", "pad": 2},
-        {"sel": ".boat-rudder-entry-editor-block--editing .boat-rudder-entry-editor-block__tools", "pad": 2},
-        {"sel": "#editorContextActions", "pad": 2},
+        {"sel": ".boat-rudder-entry-editor-block--editing", "inset": -5},
+        {"sel": ".boat-rudder-entry-editor-block--editing .boat-rudder-entry-editor-block__tools",
+         "inset": [-3, 2], "pos": "inside", "dx": 700},
+        {"sel": "#editorContextActions", "inset": -3, "pos": "below"},
     ], clip={"x": 0, "y": 0, "width": 1440, "height": 740})
 
 
@@ -124,9 +125,10 @@ def guide_editor_paragraph(s):
     s.page.locator('#entryBlocks .boat-rudder-entry-editor-block[data-type="paragraph"] .boat-rudder-entry-editor__richtext').first.click()
     s.page.wait_for_timeout(600)
     s.shot("guide-editor-paragraph", [
-        {"sel": "#editorContextSwitch"},
-        {"sel": ".boat-rudder-entry-editor-block--editing .boat-rudder-entry-editor-block__tools", "pad": 2},
-        {"sel": "#editorContextActions", "pad": 2},
+        {"sel": "#editorContextSwitch", "inset": -3, "pos": "below"},
+        {"sel": ".boat-rudder-entry-editor-block--editing .boat-rudder-entry-editor-block__tools",
+         "inset": [-3, 4], "pos": "inside", "dx": 700},
+        {"sel": "#editorContextActions", "inset": -3, "pos": "below"},
     ], clip={"x": 0, "y": 0, "width": 1440, "height": 380})
 
 
@@ -270,10 +272,10 @@ def guide_visitor_navbar(s):
     with as_browser(s):
         s.goto("/", 800)
         s.shot("guide-visitor-navbar", [
-            {"sel": "#navbarMenu", "pos": "below"},
-            {"sel": "#navbarSearch", "pos": "below", "pad": 6},
-            {"sel": "#navbarTheme", "pos": "below"},
-            {"sel": "#navbarLang", "pos": "below"},
+            {"sel": "#navbarMenu", "pos": "right", "inset": [0, 6]},
+            {"sel": "#navbarSearch", "pos": "below", "inset": -4},
+            {"sel": "#navbarTheme", "pos": "below", "inset": -4},
+            {"sel": "#navbarLang", "pos": "below", "inset": -4},
         ], clip={"x": 0, "y": 0, "width": 1440, "height": 120})
 
 
@@ -286,13 +288,13 @@ def guide_visitor_home(s):
 def guide_visitor_content(s):
     with as_browser(s):
         s.goto("/content", 800)
-        s.shot("guide-visitor-content", clip={"x": 230, "y": 76, "width": 980, "height": 820})
+        s.shot("guide-visitor-content", clip={"x": 190, "y": 76, "width": 1060, "height": 820})
 
 
 def guide_visitor_search(s):
     with as_browser(s):
         s.goto("/search?q=browser", 800)
-        s.shot("guide-visitor-search", clip={"x": 230, "y": 76, "width": 980, "height": 700})
+        s.shot("guide-visitor-search", clip={"x": 190, "y": 76, "width": 1060, "height": 700})
 
 
 def guide_login(s):
@@ -337,10 +339,10 @@ def guide_media_library(s):
     s.page.locator("#media-directory-label_" + news_dir_id()).click()
     s.page.wait_for_timeout(1500)
     s.shot("guide-media-library", [
-        {"sel": tag_parent(s, ".boat-rudder-media__dir-item", "dirs"), "pos": "inside", "dx": 150, "pad": 0},
-        {"sel": "#drop-zone", "pos": "inside", "dx": 380},
-        {"sel": tag_parent(s, "#btn-media-copy", "tools"), "pos": "inside", "dx": 560, "dy": -4},
-        {"sel": "#media-content-dynamically", "pos": "inside", "dx": 250, "dy": 120, "pad": -2},
+        {"sel": tag_parent(s, ".boat-rudder-media__dir-item", "dirs"), "pos": "inside", "dx": 150, "inset": 3},
+        {"sel": "#drop-zone", "pos": "inside", "dx": 380, "inset": 2},
+        {"sel": tag_parent(s, "#btn-media-copy", "tools"), "pos": "inside", "dx": 380, "dy": 4, "inset": 2},
+        {"sel": "#media-content-dynamically", "pos": "inside", "dx": 250, "dy": 50, "inset": 2},
     ], clip={"x": 230, "y": 76, "width": 980, "height": 760})
 
 
@@ -388,11 +390,11 @@ def guide_customizer(s):
     s.page.wait_for_timeout(2500)
     tabs = tag_parent(s, "button[data-epoch='3'], [data-epoch-pick='3']", "epochs")
     s.shot("guide-customizer", [
-        {"sel": tabs, "pos": "below"},
-        {"sel": "select", "pos": "below"},
-        {"sel": ".boat-rudder-customizer__sidebar", "pos": "inside", "dx": 330, "dy": 300},
-        {"sel": "iframe", "pos": "inside"},
-        {"sel": ".boat-rudder-customizer__drawer", "pos": "inside", "dx": 300},
+        {"sel": tabs, "pos": "above", "pad": 0},
+        {"sel": "select", "pos": "above"},
+        {"sel": ".boat-rudder-customizer__sidebar", "pos": "inside", "dx": 330, "dy": 300, "inset": -3},
+        {"sel": "iframe", "pos": "inside", "dx": 250, "dy": 16, "inset": 0},
+        {"sel": ".boat-rudder-customizer__drawer", "pos": "inside", "dx": 300, "inset": 0},
     ], clip={"x": 0, "y": 76, "width": 1440, "height": 830})
 
 
