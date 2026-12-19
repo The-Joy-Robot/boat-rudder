@@ -1,1 +1,1 @@
-{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"}],"uuid":"7997181d8a3442568ed743a159ece28c","collectionName":"page_visits_daily","type":"collection"}
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"}],"uuid":"d99a860d8c104543a71bf2cf637ccd1a","collectionName":"page_visits_daily","type":"collection"}
