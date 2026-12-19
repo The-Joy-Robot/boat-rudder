@@ -118,7 +118,7 @@ Rendered by `entry_page.c`; formats of each block's `text`/`extra_data` are in
 | `byline/` | `byline` | −1…3 | 2/4 | epochs 1/2 take author/date colors |
 | `image/` | `image` | −1…3 | 2/5/6 | epochs −1/0: caption + QR link |
 | | `image-float` | 1, 2 | 5-6 | floated image (HTML `align`) |
-| | `image-qr-page` | 0 | 4 | `/image-qr/<code>` page |
+| | `image-qr-page` | −1, 0 | 4 | `/image-qr/<code>` page (QR: a WBMP path in −1, text in 0) |
 | `gallery/` | `gallery`, `gallery-row`, `gallery-item` | 1-3 | 1-3 | inline gallery block |
 | | `gallery-item-hidden`, `gallery-item-more` | 3 | 2-3 | lightbox overflow |
 | | `gallery-view-all`, `gallery-view-all-count` | 1, 2 | 1-2 | link to `/gallery/<id>` |

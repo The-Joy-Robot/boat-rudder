@@ -3,6 +3,7 @@
 #include "../../utils/log.h"
 #include "../../utils/wbmp_writer.h"
 #include <stdatomic.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -322,6 +323,18 @@ int generate_youtube_qr(const char *youtube_url, const char *html_root) {
 
 /* write_wbmp() itself now lives in ../wbmp_writer.h - shared with the logo
    image-to-WBMP converter (image_convert.c). */
+
+void qr_wbmp_web_path(const char *name, const char *text, char *out, size_t out_size) {
+    if (!text) {
+        snprintf(out, out_size, "/content/qr/%s.wbmp", name);
+        return;
+    }
+    // FNV-1a: it only tells apart the few texts one name ever has.
+    uint32_t hash = 2166136261u;
+    for (const unsigned char *p = (const unsigned char *)text; *p; p++)
+        hash = (hash ^ *p) * 16777619u;
+    snprintf(out, out_size, "/content/qr/%s-%08x.wbmp", name, (unsigned)hash);
+}
 
 int generate_qr_wbmp(const char *text, const char *fs_path) {
     struct stat st;

@@ -74,7 +74,7 @@ All public pages render in the visitor's epoch (−1…3) unless noted.
 | `/theme/set` | `key`, `return` | inline | `302` to `return` with `Set-Cookie: theme=<key>; Max-Age=31536000` when `key` is a valid theme. No epoch check |
 | `/qr/<code>` | - | `short_link_resolve()` | `302` to the stored `target_path`, `404` if unknown |
 | `/youtube-qr/<video-id>` | `back` | inline, `generate_qr_halfblock_text()` / `generate_qr_asciiblock_text()` | **Always epoch 0's page**, whatever the visitor's epoch: a text QR of `https://youtu.be/<id>` + back link |
-| `/image-qr/<code>` | `back` | inline, same generators | **Always epoch 0's page**: a text QR of `<public_url or Host>/qr/<code>` + back link |
+| `/image-qr/<code>` | `back` | inline, same generators; `send_image_qr_deck()` for WML | Epoch 0's page whatever the visitor's epoch: a text QR of `<public_url or Host>/qr/<code>` + back link. WML gets a deck with the QR as a WBMP, `404` for an unknown code |
 | `/themes/<key>/styles_epoch3.css`, `/themes/<key>/styles_admin_epoch3.css` | - | `match_theme_css_url()` → `cms_get_theme_css()` | The theme's public / admin epoch 3 stylesheet: the on-disk file (admin: falls back to the configured `theme`'s) followed by the theme's customization layer, if any; `text/css`. Guard: **Theme** |
 | `/login` | - | `login()` | Login form (epoch 3) or "not available" page (other epochs). `302 /dashboard` if already signed in |
 | `/logout` | - | - | `405`: logout is `POST` only (see [Authentication](#authentication)) |

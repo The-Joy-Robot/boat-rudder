@@ -66,6 +66,15 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   author's folder and the image is theirs, like the rest of the directory; an Autor still uploads
   only into their own directories.
 
+### WAP
+
+**Fixed**
+- *View image QR* opens on WAP phones: the page was always HTML, which they refuse ("not WML
+  content"). It is now a WML deck with the QR code as a WBMP picture.
+- The stored QR codes of galleries and images follow `public_url`: after changing it, new ones
+  are made instead of showing those with the old address.
+- The gallery page (`/gallery/<id>`) no longer leaks its HTML on every visit, on any epoch.
+
 ## v0.0.8
 
 ### List block

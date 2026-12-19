@@ -714,6 +714,44 @@ static void qr_back_label(const char *back, const char *lang, char *out, size_t 
     cms_entry_free(&entry);
 }
 
+// /image-qr/<code> for a WAP phone: a deck with the QR of `short_url` as a
+// WBMP, cached like the gallery page's. `url_is_fixed`: built from public_url
+// rather than from the request's Host (see qr_wbmp_web_path()). 404 for an
+// unknown code.
+static void send_image_qr_deck(void *ctx, const char *root_directory, const char *code,
+                               const char *short_url, bool url_is_fixed, const char *back,
+                               const char *back_label, const char *method) {
+    // The code becomes part of a file name: only an existing, plain base62
+    // one gets a file written.
+    bool plain = code[strspn(code, "0123456789abcdefghijklmnopqrstuvwxyz"
+                                   "ABCDEFGHIJKLMNOPQRSTUVWXYZ")] == '\0';
+    char *target = plain && mongodb_manager_is_ready() ? short_link_resolve(code) : NULL;
+    if (!target) {
+        send_error_response(ctx, 404, "404 Not Found", EPOCH_WML);
+        return;
+    }
+    free(target);
+
+    char name[80];
+    snprintf(name, sizeof(name), "image-%.59s", code);
+    char web_path[128];
+    qr_wbmp_web_path(name, url_is_fixed ? short_url : NULL, web_path, sizeof(web_path));
+    char fs_path[512];
+    snprintf(fs_path, sizeof(fs_path), "%s/content/qr", root_directory);
+    mkdir(fs_path, 0755);
+    snprintf(fs_path, sizeof(fs_path), "%s%s", root_directory, web_path);
+
+    char *tpl_path = generate_url_theme("elements/image/image-qr-page_epoch%d.html", EPOCH_WML);
+    char *tpl = tpl_path ? read_file_to_string(tpl_path) : NULL;
+    free(tpl_path);
+    char *deck = tpl && generate_qr_wbmp(short_url, fs_path) == 0
+        ? render_template(tpl, web_path, short_url, back, back_label) : NULL;
+    free(tpl);
+    char *response = deck ? build_epoch_response(deck, "", EPOCH_WML) : NULL;
+    free(deck);
+    send_or_error(ctx, response, method, EPOCH_WML);
+}
+
 // Whether this request carries a valid dashboard session - what lets
 // serve_cms_entry() show a draft.
 static int viewer_can_preview_drafts(HttpRequest *req) {
@@ -3609,8 +3647,10 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
             } else if (strncmp(decoded_url, "/image-qr/", 10) == 0 && decoded_url[10] != '\0' &&
                        strlen(decoded_url + 10) < 60) {
                 // Same reasoning and structure as /youtube-qr/ just above:
-                // always epoch 0's own page, so an inline QR never gets cut
-                // across a paginated text browser's screen boundary. The
+                // epoch 0's own page, so an inline QR never gets cut across
+                // a paginated text browser's screen boundary - except for a
+                // WAP phone, which refuses anything but WML: it gets a deck
+                // with the QR as a WBMP, as on the gallery page. The
                 // code names an existing short_links entry (see
                 // render_image()/short_links.h) whose target is the image's
                 // own full-size URL - the QR here encodes the short
@@ -3637,11 +3677,16 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     free(abs);
                 }
 
-                char *qr_text = request_needs_legacy_charset()
+                bool wml = resolve_epoch(&req) == EPOCH_WML;
+                char *qr_text = wml ? NULL
+                    : request_needs_legacy_charset()
                     ? generate_qr_asciiblock_text(short_url)
                     : generate_qr_halfblock_text(short_url);
 
-                if (!qr_text) {
+                if (wml) {
+                    send_image_qr_deck(ctx, root_directory, code, short_url, public_url[0] != '\0',
+                                       safe_back, back_label, req.method);
+                } else if (!qr_text) {
                     send_error_response(ctx, 404, "404 Not Found", EPOCH_PRESTANDARD);
                 } else {
                     char *page_tpl_path = generate_url_theme(
@@ -3725,6 +3770,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                             if (page_html) {
                                 char *response = build_epoch_response(page_html, "", epoch);
+                                free(page_html);
                                 send_or_error(ctx, response, req.method, epoch);
                             } else {
                                 send_error_response(ctx, 500, "500 Internal Server Error", epoch);
@@ -3806,11 +3852,13 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                     snprintf(qr_dir, sizeof(qr_dir), "%s/content/qr", root_directory);
                                     mkdir(qr_dir, 0755);
 
-                                    char qr_fs_path[512];
-                                    snprintf(qr_fs_path, sizeof(qr_fs_path), "%s/content/qr/gallery-%s.wbmp",
-                                             root_directory, gallery_id);
+                                    char qr_name[64];
+                                    snprintf(qr_name, sizeof(qr_name), "gallery-%s", gallery_id);
                                     char qr_web_path[280];
-                                    snprintf(qr_web_path, sizeof(qr_web_path), "/content/qr/gallery-%s.wbmp", gallery_id);
+                                    qr_wbmp_web_path(qr_name, public_url[0] ? gallery_url : NULL,
+                                                     qr_web_path, sizeof(qr_web_path));
+                                    char qr_fs_path[512];
+                                    snprintf(qr_fs_path, sizeof(qr_fs_path), "%s%s", root_directory, qr_web_path);
 
                                     if (generate_qr_wbmp(gallery_url, qr_fs_path) == 0) {
                                         char *line = render_template(qr_tpl, qr_web_path, gallery_url, gallery_url);
@@ -3910,6 +3958,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                             if (page_html) {
                                 char *response = build_epoch_response(page_html, "", epoch);
+                                free(page_html);
                                 send_or_error(ctx, response, req.method, epoch);
                             } else {
                                 send_error_response(ctx, 500, "500 Internal Server Error", epoch);

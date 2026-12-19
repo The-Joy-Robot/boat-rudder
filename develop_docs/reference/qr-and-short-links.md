@@ -13,7 +13,7 @@ real, long URL.
 | Content | Epoch −1 (WML) | Epoch 0 (text) | Epochs 1-2 | Epoch 3 |
 |---|---|---|---|---|
 | `youtube-embed` block | WBMP image of `https://youtu.be/<id>` | `[View video QR]` link → `/youtube-qr/<id>` | GIF image of `https://youtu.be/<id>` | `<iframe>` |
-| `image` block | `[View image QR]` link → `/image-qr/<code>` | same | the image | the image |
+| `image` block | `[View image QR]` link → `/image-qr/<code>`, a deck with a WBMP | `[View image QR]` link → the same path, a text QR | the image | the image |
 | `/gallery/<id>` page | WBMP of `<base>/qr/<code>` → the gallery | text QR of the same | paginated viewer | grid + lightbox |
 
 `<base>` is `public_url` when set, otherwise `scheme://Host` of the current request
@@ -21,8 +21,9 @@ real, long URL.
 
 The epoch 0 pages `/youtube-qr/<id>` and `/image-qr/<code>` exist so a big text QR is the only
 thing on screen: inlined in an article, a paginated text browser (Lynx and similar) could split
-it across two screens and make it unscannable. They are **always rendered as epoch 0**, whatever
-the visitor's epoch, and carry a `?back=<path>` link labeled "Back to <entry title>" (looked up
+it across two screens and make it unscannable. They are **rendered as epoch 0** whatever
+the visitor's epoch, except that `/image-qr/<code>` answers a WAP phone, which accepts nothing
+but WML, with a deck holding the QR as a WBMP. They carry a `?back=<path>` link labeled "Back to <entry title>" (looked up
 from the path, so the title doesn't bloat the QR page's URL).
 
 ---
@@ -67,7 +68,7 @@ ImageMagick.
 |---|---|---|
 | `generate_youtube_qr(url, html_root)` | GIF (own LZW encoder) at `html/content/qr/youtube-<id>.gif` | Epochs 1-2 video blocks |
 | `generate_youtube_qr_wbmp(url, html_root)` | WBMP at `html/content/qr/youtube-<id>.wbmp` | WML video blocks |
-| `generate_qr_wbmp(text, fs_path)` | WBMP at any path (gallery: `html/content/qr/gallery-<id>.wbmp`) | WML gallery page |
+| `generate_qr_wbmp(text, fs_path)` | WBMP at any path (gallery: `html/content/qr/gallery-<id>-<hash>.wbmp`, image: `image-<code>-<hash>.wbmp`) | WML gallery and image QR pages |
 | `generate_qr_halfblock_text(text)` | `<pre>` of Unicode half-blocks (`▀ ▄ █`), two QR rows per text row so it comes out square | Epoch 0 in a UTF-8 terminal |
 | `generate_qr_asciiblock_text(text)` | Same layout using Latin-1 `Û Ü ß`, which `utf8_to_latin1()` turns into bytes `0xDB/0xDC/0xDF` - block glyphs in the CP437 "Terminal" font | Epoch 0 when `request_needs_legacy_charset()` (Cello, Line Mode, HTTP/0.9) |
 
@@ -77,6 +78,11 @@ ImageMagick.
   bordered note pointing to font-setup instructions. **That note currently hardcodes a URL of a
   specific site** (`qr_generator.c`, `write_qr_footer()`), which contradicts the "nothing
   site-specific in the source tree" rule - see [style-guide.md](style-guide.md).
+- Gallery and image WBMPs are written once and kept. `<hash>` (`qr_wbmp_web_path()`) is of the
+  encoded URL, so changing `public_url` yields new files by itself; the old ones are no longer
+  used and can be deleted. With no `public_url` the URL comes from the request's `Host` and the
+  name carries no hash - otherwise made-up hosts would each add a file - so there the first
+  host that asks is the one kept: set `public_url`.
 - Image files are cached in `html/content/qr/` (gitignored). Each writer writes a private temp
   file and `rename()`s it into place, and the LZW dictionary is per call, because connection
   threads render concurrently.
