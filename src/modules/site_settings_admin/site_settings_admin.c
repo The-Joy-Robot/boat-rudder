@@ -287,7 +287,7 @@ char *site_settings_footer_page(int epoch, const char *key, char *const values[E
                        ALL_ASSET_EPOCHS, ALL_ASSET_EPOCHS_COUNT);
 }
 
-// <option> list for the epoch-3 "Logo en fuente" font picker
+// <option> list for the epoch-3 "Text logo" font picker
 // (settings-logo-panel_radio_epoch3.html): a hardcoded classic web-safe
 // font set ("system:<name>"), followed by every font uploaded via
 // /dashboard/settings/fonts ("uploaded:<name>") - the prefix is how the

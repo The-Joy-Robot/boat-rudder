@@ -58,8 +58,8 @@ static char *splice_footer(char *html, int epoch) {
 
         // The epoch-3 logo panel's own text (LOGO_MODE_TEXT) stands in for
         // the site name here too, same as the navbar (menu.c) - so the
-        // footer title matches whatever the admin configured as "Logo en
-        // fuente" (text + font, see the --br-font-navbar-logo var this
+        // footer title matches whatever the admin configured as "Text
+        // logo" (text + font, see the --br-font-navbar-logo var this
         // shares with the navbar via .boat-rudder-footer-title's own
         // font-family rule), not just the site's own name.
         CmsLogoConfig logo_cfg;

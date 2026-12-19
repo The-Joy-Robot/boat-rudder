@@ -2,7 +2,7 @@
 
 **Un sitio web para todos los navegadores de la historia de la web.**
 
-[![Versión](https://img.shields.io/badge/versi%C3%B3n-0.0.9-0a7?style=flat-square)](CHANGELOG.md)
+[![Versión](https://img.shields.io/badge/versi%C3%B3n-1.0.0-0a7?style=flat-square)](CHANGELOG.md)
 [![Escrito en C17](https://img.shields.io/badge/C-17-555?style=flat-square)](develop_docs/reference/style-guide.md)
 [![Licencia: MIT](https://img.shields.io/badge/licencia-MIT-a33?style=flat-square)](LICENCIA)
 
@@ -54,7 +54,7 @@ sus propias plantillas y reglas:
   </tr>
   <tr>
     <td align="center"><img src="develop_docs/images/epoch-0.gif" alt="Época 0"><br><sub><b>Época 0</b>: texto, como lo muestra Lynx</sub></td>
-    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP" width="200"><br><sub><b>WAP</b>: WML en la pantalla de un teléfono</sub></td>
+    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML en la pantalla de un teléfono</sub></td>
   </tr>
 </table>
 
@@ -67,8 +67,8 @@ dejar un hueco:
 - **El código fuente** se resalta en el servidor en 22 lenguajes, desde C y Python hasta
   ensamblador 6502 y BASIC. Cada época recibe los colores que puede dibujar.
 - **El texto con acentos** se envía en Latin-1 a los navegadores anteriores a Unicode.
-- **Los teléfonos WAP** reciben páginas divididas en mazos de un solo paquete. Un gateway WAP 1.x
-  incorporado se las sirve a teléfonos reales por UDP.
+- **Los teléfonos o Palm con WAP** reciben páginas divididas en mazos de un solo paquete. Un gateway WAP 1.x
+  incorporado se las sirve a dispositivos reales por UDP.
 
 Las reglas que deciden la época de cada navegador son datos, no código. Puedes probarlas y
 cambiarlas desde el panel.

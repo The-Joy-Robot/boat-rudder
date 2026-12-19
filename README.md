@@ -2,7 +2,7 @@
 
 **One website for every browser in the history of the web.**
 
-[![Version](https://img.shields.io/badge/version-0.0.9-0a7?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.0.0-0a7?style=flat-square)](CHANGELOG.md)
 [![Written in C17](https://img.shields.io/badge/C-17-555?style=flat-square)](develop_docs/reference/style-guide.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-a33?style=flat-square)](LICENSE)
 
@@ -53,7 +53,7 @@ its own templates and rules:
   </tr>
   <tr>
     <td align="center"><img src="develop_docs/images/epoch-0.gif" alt="Epoch 0"><br><sub><b>Epoch 0</b>: text, as Lynx shows it</sub></td>
-    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP" width="200"><br><sub><b>WAP</b>: WML on a phone screen</sub></td>
+    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML on a Palm screen</sub></td>
   </tr>
 </table>
 
@@ -65,8 +65,8 @@ a hole:
 - **Source code** is syntax-highlighted on the server in 22 languages, from C and Python to 6502
   assembly and BASIC. Each epoch gets the colors it can draw.
 - **Accented text** is sent as Latin-1 to browsers that predate Unicode.
-- **WAP phones** get pages split into single-packet decks. A built-in WAP 1.x gateway serves them
-  to real phones over UDP.
+- **WAP phones / Palm** get pages split into single-packet decks. A built-in WAP 1.x gateway serves them
+  to real devices over UDP.
 
 The rules that decide each browser's epoch are data, not code. You can test and change them from
 the dashboard.
