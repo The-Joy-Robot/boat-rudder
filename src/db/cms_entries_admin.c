@@ -88,6 +88,7 @@ static void parse_header_edit(const bson_t *doc, const CmsLanguageItem *langs,
     out->header_title_values   = calloc(lang_count, sizeof(char *));
     out->header_summary_values = calloc(lang_count, sizeof(char *));
     out->header_edition_values = calloc(lang_count, sizeof(char *));
+    out->header_author_id[0]   = '\0';
     out->header_author_name    = NULL;
     out->header_date[0]        = '\0';
     out->header_hide_author    = false;
@@ -130,9 +131,8 @@ static void parse_header_edit(const bson_t *doc, const CmsLanguageItem *langs,
     // The editor always shows the real author name, even when the public views
     // hide it, so the owner stays visible to whoever is editing.
     if (bson_iter_init_find(&hiter, &header, "author_id") && BSON_ITER_HOLDS_OID(&hiter)) {
-        char author_id_hex[25];
-        bson_oid_to_string(bson_iter_oid(&hiter), author_id_hex);
-        out->header_author_name = cms_get_user_name_by_id(author_id_hex);
+        bson_oid_to_string(bson_iter_oid(&hiter), out->header_author_id);
+        out->header_author_name = cms_get_user_name_by_id(out->header_author_id);
     } else {
         out->header_author_name = strdup("");
     }
@@ -397,8 +397,10 @@ int cms_update_entry_header(const char *id_hex, const char *image_url, const cha
                              bool hide_author, bool comments_closed,
                              const CmsLanguageItem *langs, size_t lang_count,
                              char *const *title_values, char *const *summary_values,
-                             char *const *edition_values) {
+                             char *const *edition_values,
+                             const char *author_id_hex) {
     if (!bson_oid_is_valid(id_hex, strlen(id_hex))) return -1;
+    if (author_id_hex && !bson_oid_is_valid(author_id_hex, strlen(author_id_hex))) return -1;
 
     mongoc_collection_t *collection = mongodb_manager_get_collection(ENTRIES_COLLECTION);
     if (!collection) return -1;
@@ -414,6 +416,12 @@ int cms_update_entry_header(const char *id_hex, const char *image_url, const cha
     bson_append_utf8(&set_doc, "header.image_url", -1, image_url, -1);
     bson_append_bool(&set_doc, "header.hide_author", -1, hide_author);
     bson_append_bool(&set_doc, "comments_closed", -1, comments_closed);
+    if (author_id_hex) {
+        bson_oid_t author_oid;
+        bson_oid_init_from_string(&author_oid, author_id_hex);
+        bson_append_oid(&set_doc, "header.author_id", -1, &author_oid);
+        bson_append_oid(&set_doc, "created_by", -1, &author_oid);
+    }
 
     for (size_t i = 0; i < lang_count; i++) {
         char key[40];

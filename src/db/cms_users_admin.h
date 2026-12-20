@@ -46,6 +46,10 @@ void cms_get_users(int commenters, CmsUserAdminItem **out, size_t *out_count);
 // 1 if `role` is one of the roles above.
 int cms_user_role_valid(const char *role);
 
+// 1 if `role` writes entries ("admin" or "author"): who an entry can be
+// assigned to.
+int cms_user_role_writes(const char *role);
+
 // 1 if the user has a password (can sign in), 0 if not or unknown.
 int cms_user_has_password(const char *id_hex);
 

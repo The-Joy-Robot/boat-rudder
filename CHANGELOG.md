@@ -6,6 +6,15 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 
 ## Unreleased
 
+### Entry editor
+
+**Added**
+- An Administrador can change an entry's author (*Settings → Post Header → Author*) to any
+  Administrador or Autor. The entry is handed over whole: on a blog post, the new Autor can edit
+  it and moderate its comments, and the previous one no longer can. Images already in the entry
+  stay in the previous author's folder, so their addresses do not change. An entry with no
+  author, or whose author was deleted or changed role, keeps it until another one is picked.
+
 ### Theme customizer
 
 **Fixed**

@@ -259,8 +259,9 @@ document instead of a 5-table relational model).
   `cms_update_entry_meta()` and `cms_update_entry_header()` each `$set` their fields in one
   call (`header.date` parsed from `"YYYY-MM-DD"` into a BSON UTC datetime, the inverse of
   `cms_entries.c`'s `resolve_header_fields()`). `cms_update_entry_header()` writes only
-  `image_url`, `date` and the per-language `title`/`summary` - `header.author_id` is not
-  editable through the editor, and `CmsEntryEdit` exposes it as a single resolved
+  `image_url`, `date`, the per-language `title`/`summary` and, when an Administrador changes the
+  author, `header.author_id` together with `created_by`. `CmsEntryEdit` exposes the author as
+  `header_author_id` and a single resolved
   `header_author_name` display string rather than a per-language array. `content[]` blocks are edited individually:
   `cms_add_entry_content_block()` (`$push`es an empty block, returns its new hex `_id`),
   `cms_remove_entry_content_block()` (`$pull` by `_id`), and `cms_update_entry_content()`
@@ -269,7 +270,7 @@ document instead of a 5-table relational model).
 - `src/modules/entry_editor/entry_editor.c`: `entry_editor_page()` renders
   `dashboard/entries/editor/container_epoch<N>.html` - a settings panel holding the meta section
   (`meta_epoch<N>.html` + `category-option_epoch<N>.html` per category, multi-select) and the
-  post header (`header_epoch<N>.html` - image, date, a read-only author name and one
+  post header (`header_epoch<N>.html` - image, date, the author (a `<select>` for an Administrador, else read-only) and one
   `header-lang-tab_epoch<N>.html` per `cms_get_languages()` entry, each holding that language's
   title and summary), and the blocks section (below), plus a JSON array of language
   codes (`["en","es",...]`) injected into `data-langs` for the inline editor script.
@@ -423,10 +424,11 @@ when the user has none). Both limits are one central check, `role_may_open()` in
 treated as `"admin"` everywhere it's read - no migration is required, and an admin can open that
 user in `/dashboard/users/<id>/edit` and Save to persist `role: "admin"` explicitly.
 
-`entries` documents gained an optional `created_by: ObjectId` field, set once by
-`cms_create_entry()` at creation time and exposed as a 24-char hex string
+`entries` documents gained an optional `created_by: ObjectId` field, set by
+`cms_create_entry()` at creation time, moved to the new author when an Administrador changes the
+entry's author, and exposed as a 24-char hex string
 (`CmsEntryEdit.created_by`, `""` if absent) by `cms_get_entry_for_edit()`. Pre-existing entries
-have no `created_by`, so they are only ever editable by an Administrador.
+have no `created_by`, so they are only editable by an Administrador until one picks their author.
 
 `can_edit_entry(role, user_id, entry)` (`http_router.c`) is the single ownership gate used by
 every entry editor route: `true` if `role == "admin"` or `"viewer"` (whose saves are refused

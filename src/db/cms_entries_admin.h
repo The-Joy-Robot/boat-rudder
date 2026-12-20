@@ -33,6 +33,7 @@ typedef struct {
     char  **header_title_values;   // parallel to langs[], exact header.title.<lang>
     char  **header_summary_values; // parallel to langs[], exact header.summary.<lang>
     char  **header_edition_values; // parallel to langs[], exact header.edition.<lang> (news)
+    char    header_author_id[25];  // header.author_id as 24-char hex, "" if absent
     char   *header_author_name;    // display name from users collection (via header.author_id)
     char    header_date[16];       // "YYYY-MM-DD", "" if absent
     bool    header_hide_author;    // header.hide_author: public views omit the byline
@@ -77,13 +78,17 @@ int cms_update_entry_meta(const char *id_hex, const char *link, const char *type
 // `hide_author` keeps the entry's author_id but stops public views from showing
 // the byline - for pages that are not authored articles. `edition_values`
 // sets header.edition.<lang> too (the masthead line of a news digest on the
-// home page); NULL leaves it untouched - every type but news. Returns 0 on
-// success, -1 if id_hex is invalid, on a DB error, or if mongodb is not ready.
+// home page); NULL leaves it untouched - every type but news. `author_id_hex`
+// hands the entry to another user: it sets header.author_id (the byline) and
+// created_by (who may edit it and moderate its comments) together; NULL leaves
+// both untouched. Returns 0 on success, -1 if id_hex or author_id_hex is
+// invalid, on a DB error, or if mongodb is not ready.
 int cms_update_entry_header(const char *id_hex, const char *image_url, const char *date,
                              bool hide_author, bool comments_closed,
                              const CmsLanguageItem *langs, size_t lang_count,
                              char *const *title_values, char *const *summary_values,
-                             char *const *edition_values);
+                             char *const *edition_values,
+                             const char *author_id_hex);
 
 // db.entries.updateOne({_id: id_hex}, {$set: {content: [...]}}) - full array
 // replace, sourced from blocks[0..block_count). Blocks normally arrive with a

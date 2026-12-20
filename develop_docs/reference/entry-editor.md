@@ -1,7 +1,7 @@
 # Entry Editor (`/dashboard/entries/<id>/edit`)
 
 An AJAX content editor for one `entries` document - meta (link/type/enabled/categories),
-header (cover image, date, per-language title/summary, read-only author) and `content[]` blocks
+header (cover image, date, per-language title/summary, author) and `content[]` blocks
 - written WYSIWYG-style on a sheet drawn like the published entry, with one context bar for the
 open block's tools, a keyboard model that crosses blocks, a `/` menu and Markdown shortcuts,
 drag-and-drop reordering and optional autosave.
@@ -35,6 +35,7 @@ typedef struct {
     char   *header_image_url;
     char  **header_title_values;   // parallel to langs[]
     char  **header_summary_values;
+    char    header_author_id[25];  // header.author_id as hex, "" if absent
     char   *header_author_name;    // resolved from header.author_id -> users.name
     char    header_date[16];       // "YYYY-MM-DD", "" if absent
     bool    header_hide_author;    // header.hide_author
@@ -50,9 +51,14 @@ typedef struct {
 absent). Eight functions cover the full lifecycle - see [dashboard.md, "Entry editor"](dashboard.md).
 
 **The author is a reference, not translated text.** `entries.header.author_id` is an `ObjectId`
-into `users`, set once at creation time; `cms_get_entry_for_edit()` resolves it to a single
-`header_author_name` display string via `cms_get_user_name_by_id()`. It is rendered read-only in
-the settings panel and is not part of the `/header` save payload.
+into `users`, set at creation time; `cms_get_entry_for_edit()` resolves it to a single
+`header_author_name` display string via `cms_get_user_name_by_id()`. In the settings panel an
+Administrador gets a `<select>` (`author-select_epoch3.html`) of the users who write entries
+(`admin` and `author` roles, `cms_user_role_writes()`), plus the current author when they are not
+one of them; anyone else sees the name read-only (`author-readonly_epoch3.html`). Changing it sets
+`header.author_id` **and** `created_by`, so the entry is handed over whole: on a blog entry, the new
+Autor can edit it and moderate its comments, and the previous one no longer can. Saving without
+changing the author touches neither.
 
 Every block type uses `render_extra_block()`, so they all receive `extra_data` in the editor
 template (3 `%s`: block_id, lang_fields, extra_data).
@@ -82,7 +88,7 @@ template (3 `%s`: block_id, lang_fields, extra_data).
   move up/down, Advanced, delete) - see [Context bar](#context-bar).
 - **Settings panel** (`#editorSettings`, `.boat-rudder-entry-editor__sidebar`): the meta section
   (`meta_epoch3.html` + `category-option_epoch3.html` per category) and the post header
-  (`header_epoch3.html` - cover image, date, read-only author - plus one
+  (`header_epoch3.html` - cover image, date, author - plus one
   `header-lang-tab_epoch3.html` per language with its title and summary - and, for a news entry,
   `header-edition_epoch3.html`: the optional *Edition* line the home page's featured news shows
   above its title, with a live count of the summary's characters, which that block shows
@@ -396,7 +402,7 @@ arrows are what work on touch screens and from the keyboard, where HTML5 drag-an
 - `saveMeta()` - POSTs `link`, `type`, `enabled` (checkbox), `categories` (multi) to `.../meta`.
 - `saveHeader()` - POSTs `image_url`, `date`, `hide_author`, `title_<lang>`, `summary_<lang>`
   (and `edition_<lang>` when the panel has the field: news entries) to
-  `.../header`. The author name is read-only and never submitted; `hide_author` is sent
+  `.../header`, and `author_id` when the author is a `<select>` (an Administrador). `hide_author` is sent
   explicitly as `1`/`0`, because an unchecked checkbox submits nothing and the server could not
   otherwise tell "unchecked" from "field absent".
 - `saveContent()` - POSTs `content_count` + per-block `id`/`type`/`order`/`extra_data`/`text_<lang>` to `.../content`, then copies the returned `ids` back into each block's `data-block-id`.
@@ -498,7 +504,7 @@ All of them answer `application/json; charset=UTF-8`.
 | `/dashboard/entries/<id>/edit` | `GET` | `entry_editor_page()` via `buildPageWebSite()`; `404` on a bad ObjectId, `302 /dashboard` if `!can_edit_entry()` |
 | `/dashboard/entries/<id>/delete` | `POST` | `require_admin_session()` - Administrador only. `cms_delete_entry()`, `302 /dashboard` |
 | `.../api/entries/<id>/meta` | `POST` | `link`, `enabled` (checkbox), `categories` (multi-value); `type` is read from the form for an Administrador (default `"page"`) and forced to `"blog"` for an Autor, so a post can never become a page. `cms_update_entry_meta()` → `{"ok":true}` \| `400 {"ok":false,"error":"update failed"}` |
-| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry - plus `edition_<lang>` for a news entry (`header.edition`; any other type's is left untouched). The author is **not** submitted (`header.author_id` is set at creation and shown read-only); `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
+| `.../api/entries/<id>/header` | `POST` | `image_url`, `date`, `hide_author` (`1`/`0`), and `title_<lang>`/`summary_<lang>` per `cms_get_languages()` entry - plus `edition_<lang>` for a news entry (`header.edition`; any other type's is left untouched). `author_id` is optional and read only from an Administrador: a user with role `admin` or `author`, else `400` `invalid author` and nothing is saved; a new one sets `header.author_id` and `created_by`; `hide_author` only controls whether public views show the byline. `cms_update_entry_header()` → same shape |
 | `.../api/entries/<id>/content` | `POST` | `content_count` (capped at 200) plus `content_<i>_id`/`_type`/`_order`/`_extra_data`/`_text_<lang>` per block → `CmsContentBlockEdit[]` → `cms_update_entry_content()` (full `content[]` replace) + gallery upsert (§6) → `{"ok":true,"ids":[...]}` (see below) |
 | `.../api/entries/<id>/blocks` | `POST` | `type`, `order` → `cms_add_entry_content_block()` (`$push` of an empty block), rendered via `entry_editor_render_block()` → `{"ok":true,"block_id":"...","html":"..."}` (HTML escaped with `json_escape_alloc()`) \| `400 ... "create failed"` |
 | `.../api/entries/<id>/blocks/<block_id>/delete` | `POST` | `cms_remove_entry_content_block()` (`$pull` by `_id`) → same shape (`"error":"remove failed"`) |

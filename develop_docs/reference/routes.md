@@ -212,7 +212,7 @@ Guards **S+R** and **Own** on every route except `block-preview` and `translate`
 | Method | Path | Handler | Response |
 |---|---|---|---|
 | `POST` | `/dashboard/api/entries/<id>/meta` | `cms_update_entry_meta()` | `{ok}` - fields `link`, `type`, `enabled`, `categories` (repeated). For an author `type` is always forced to `blog` |
-| `POST` | `/dashboard/api/entries/<id>/header` | `cms_update_entry_header()` | `{ok}` - image, date, hide-author, `title_<lang>`, `summary_<lang>` |
+| `POST` | `/dashboard/api/entries/<id>/header` | `cms_update_entry_header()` | `{ok}` - image, date, hide-author, `title_<lang>`, `summary_<lang>`, `author_id` (admin only) |
 | `POST` | `/dashboard/api/entries/<id>/content` | `cms_update_entry_content()` + `cms_upsert_media_gallery()` | `{ok, ids:[…]}` - the block ids, including any minted for blocks sent without one |
 | `POST` | `/dashboard/api/entries/<id>/blocks` | `cms_add_entry_content_block()` | `{ok, block_id, html}` - the new block's editor markup |
 | `POST` | `/dashboard/api/entries/<id>/blocks/<block-id>/delete` | `cms_remove_entry_content_block()` | `{ok}` |

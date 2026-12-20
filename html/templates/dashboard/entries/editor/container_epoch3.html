@@ -1875,6 +1875,9 @@
     // so the server could not tell "unchecked" from "field absent".
     var hideAuthor = sidebar.querySelector('[name="hide_author"]');
     params.set('hide_author', hideAuthor && hideAuthor.checked ? '1' : '0');
+    // Only an Administrador gets the author as a <select>.
+    var author = sidebar.querySelector('[name="author_id"]');
+    if (author) params.set('author_id', author.value);
     var commentsClosed = sidebar.querySelector('[name="comments_closed"]');
     params.set('comments_closed', commentsClosed && commentsClosed.checked ? '1' : '0');
     for (var i = 0; i < langs.length; i++) {

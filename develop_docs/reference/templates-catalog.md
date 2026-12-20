@@ -151,7 +151,7 @@ Rendered by `entry_page.c`; formats of each block's `text`/`extra_data` are in
 | `.` | `readonly-notice` (no args: the notice above every dashboard page a read-only Observador opens) | `page_layout.c` (`prepend_read_only_notice()`) |
 | `entries/` | `list`, `list-row`, `list-row-delete` (the admin-only Delete form, one `%s`: the id), `list-empty` (one `%s`: the empty message, plus a "+ New entry" button), `list-draft` (the "Draft" badge) | `entries_admin.c` |
 | `entries/` | `list` (the `/dashboard/entries` page) | `dashboard.c` |
-| `entries/editor/` | `container`, `meta`, `header`, `header-lang-tab`, `lang-tab-button`, `category-option`, `blocks` | `entry_editor.c` ([entry-editor.md](entry-editor.md)) |
+| `entries/editor/` | `container`, `meta`, `header`, `header-lang-tab`, `author-select`, `author-readonly`, `lang-tab-button`, `category-option`, `blocks` | `entry_editor.c` ([entry-editor.md](entry-editor.md)) |
 | `entries/editor/blocks/` | one per block type: `title paragraph byline image gallery separator link list youtube-embed code-text terminal generic table social-networks related-posts entry-index lang-field` | `entry_editor_blocks.c` |
 | `categories/`, `menu/`, `users/`, `languages/` | `list`, `list-row`, `list-empty`/`list-error`, `form`, `form-field`, `form-error`, `option`, `list-row-actions` (categories: Edit / Delete, rendered only for an Administrador; languages: Make default / Remove) | the matching `*_admin.c` |
 | `media/` | `media`, `media-directory-container`, `media-directory`, `item-photo`, `media-modal` | `media_admin.c` ([media-admin.md](media-admin.md)) |

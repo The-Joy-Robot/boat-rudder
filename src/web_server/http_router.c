@@ -3133,8 +3133,13 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                                 CmsTranslateSettings translate;
                                 cms_get_translate_settings(&translate);
+                                // Only an Administrador may change the author.
+                                CmsUserAdminItem *users = NULL;
+                                size_t user_count = 0;
+                                if (strcmp(role, "admin") == 0) cms_get_users(0, &users, &user_count);
                                 char *content  = entry_editor_page(epoch, &entry, categories, category_count, langs, lang_count,
-                                                                   &translate);
+                                                                   &translate, users, user_count);
+                                cms_users_admin_free(users, user_count);
                                 char *body     = buildPageWebSite(epoch, "{{SITE_NAME}} - Dashboard", content);
                                 char *response = body ? build_epoch_response(body, "", epoch) : NULL;
                                 free(body);
@@ -4655,6 +4660,22 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                                closed_str, sizeof(closed_str));
                         bool comments_closed = (strcmp(closed_str, "1") == 0);
 
+                        // The author: an Administrador's to change, and only
+                        // to someone who writes entries. Absent or the same
+                        // as now leaves it (and created_by) alone.
+                        char author_id[64] = "";
+                        bool author_ok = true;
+                        if (strcmp(role, "admin") == 0)
+                            parse_urlencoded_field(req.body, req.body_length, "author_id",
+                                                   author_id, sizeof(author_id));
+                        bool author_changed = author_id[0] && strcmp(author_id, entry.header_author_id) != 0;
+                        if (author_changed) {
+                            char author_email[256], author_role[USER_ROLE_BUF_SIZE];
+                            author_ok = cms_get_user_values(author_id, author_email, sizeof(author_email),
+                                                            author_role, sizeof(author_role)) == 0 &&
+                                        cms_user_role_writes(author_role);
+                        }
+
                         char **title_values   = calloc(lang_count, sizeof(char *));
                         char **summary_values = calloc(lang_count, sizeof(char *));
                         // header.edition is a news field (the editor shows it
@@ -4679,9 +4700,12 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                             }
                         }
 
-                        if (cms_update_entry_header(id, image_url, date, hide_author, comments_closed,
+                        if (!author_ok) {
+                            response = build_json_response_status("{\"ok\":false,\"error\":\"invalid author\"}", "400 Bad Request");
+                        } else if (cms_update_entry_header(id, image_url, date, hide_author, comments_closed,
                                                      langs, lang_count,
-                                                     title_values, summary_values, edition_values) == 0) {
+                                                     title_values, summary_values, edition_values,
+                                                     author_changed ? author_id : NULL) == 0) {
                             response = build_json_response("{\"ok\":true}");
                         } else {
                             response = build_json_response_status("{\"ok\":false,\"error\":\"update failed\"}", "400 Bad Request");

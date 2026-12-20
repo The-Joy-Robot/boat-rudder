@@ -68,11 +68,73 @@ static char *render_meta_sidebar(const CmsEntryEdit *entry, const CmsCategoryIte
     return result;
 }
 
+// Appends one <option> (category-option_epoch%d.html) to `options`, which it
+// takes over. Returns the new string, NULL on failure.
+static char *append_author_option(char *options, const char *option_tpl, const char *id,
+                                   bool selected, const char *label) {
+    char encoded[512];
+    html_encode(encoded, label, sizeof(encoded));
+    char *option = render_template(option_tpl, id, selected ? " selected" : "", encoded);
+    if (!option) {
+        free(options);
+        return NULL;
+    }
+    options = str_append(options, option);
+    free(option);
+    return options;
+}
+
+// The header's author: its name (author-readonly_epoch%d.html), or with
+// `users` a <select> of those who write entries (author-select_epoch%d.html).
+// An author who is not one of them - no author at all, a deleted user, one
+// whose role changed - stays as the first option, so saving keeps it.
+static char *render_author_field(const CmsEntryEdit *entry, const CmsUserAdminItem *users,
+                                  size_t user_count, int epoch) {
+    const char *current_name = entry->header_author_name ? entry->header_author_name : "";
+
+    if (!users) {
+        char *tpl = load_template("dashboard/entries/editor/author-readonly_epoch%d.html", epoch);
+        char encoded[512];
+        html_encode(encoded, current_name, sizeof(encoded));
+        char *result = tpl ? render_template(tpl, encoded) : NULL;
+        free(tpl);
+        return result;
+    }
+
+    char *tpl = load_template("dashboard/entries/editor/author-select_epoch%d.html", epoch);
+    char *option_tpl = load_template("dashboard/entries/editor/category-option_epoch%d.html", epoch);
+    char *options = tpl && option_tpl ? strdup("") : NULL;
+
+    bool listed = false;
+    for (size_t i = 0; i < user_count; i++) {
+        if (cms_user_role_writes(users[i].role) && strcmp(users[i].id, entry->header_author_id) == 0)
+            listed = true;
+    }
+    if (options && !listed) {
+        const char *label = !entry->header_author_id[0] ? "No author"
+                          : current_name[0] ? current_name : "Unknown user";
+        options = append_author_option(options, option_tpl, entry->header_author_id, true, label);
+    }
+    for (size_t i = 0; options && i < user_count; i++) {
+        if (!cms_user_role_writes(users[i].role)) continue;
+        options = append_author_option(options, option_tpl, users[i].id,
+                                        strcmp(users[i].id, entry->header_author_id) == 0,
+                                        users[i].name[0] ? users[i].name : users[i].username);
+    }
+
+    char *result = options ? render_template(tpl, options) : NULL;
+    free(options);
+    free(option_tpl);
+    free(tpl);
+    return result;
+}
+
 // Renders header_epoch%d.html: image_url/date inputs plus one
 // header-lang-tab_epoch%d.html per language (title/summary/author for
 // entry->header_*_values[i]), wrapped as language panels.
 static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageItem *langs,
-                                    size_t lang_count, int epoch) {
+                                    size_t lang_count, const CmsUserAdminItem *users,
+                                    size_t user_count, int epoch) {
     char *tpl = load_template("dashboard/entries/editor/header_epoch%d.html", epoch);
     char *panel_tpl = load_template("dashboard/entries/editor/header-lang-tab_epoch%d.html", epoch);
     if (!tpl || !panel_tpl) {
@@ -103,18 +165,19 @@ static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageI
     }
     free(edition_tpl);
 
-    const char *author_name = entry->header_author_name ? entry->header_author_name : "";
+    char *author_html = render_author_field(entry, users, user_count, epoch);
     const char *hide_author = entry->header_hide_author ? "checked" : "";
     // A section's entries only (blog, news): pages never take comments.
     const char *closed = !entry_section_for_type(entry->type) ? ""
         : entry->comments_closed
             ? "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" checked onchange=\"setContentChanged()\"> Close comments</label>"
             : "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" onchange=\"setContentChanged()\"> Close comments</label>";
-    char *result = panels
-        ? render_template(tpl, entry->header_image_url, entry->header_date, author_name,
+    char *result = panels && author_html
+        ? render_template(tpl, entry->header_image_url, entry->header_date, author_html,
                            hide_author, closed, panels)
         : NULL;
 
+    free(author_html);
     free(panels);
     free(tpl);
     free(panel_tpl);
@@ -193,7 +256,8 @@ static char *build_theme_attrs(void) {
 char *entry_editor_page(int epoch, const CmsEntryEdit *entry,
                          const CmsCategoryItem *categories, size_t category_count,
                          const CmsLanguageItem *langs, size_t lang_count,
-                         const CmsTranslateSettings *translate) {
+                         const CmsTranslateSettings *translate,
+                         const CmsUserAdminItem *users, size_t user_count) {
     char *container_tpl = load_template("dashboard/entries/editor/container_epoch%d.html", epoch);
     if (!container_tpl) return NULL;
 
@@ -203,7 +267,7 @@ char *entry_editor_page(int epoch, const CmsEntryEdit *entry,
     if (translate_attrs && theme_attrs) translate_attrs = str_append(translate_attrs, theme_attrs);
     char *lang_tabs    = render_lang_tab_buttons(langs, lang_count, epoch);
     char *meta_html    = render_meta_sidebar(entry, categories, category_count, epoch);
-    char *header_html  = render_header_sidebar(entry, langs, lang_count, epoch);
+    char *header_html  = render_header_sidebar(entry, langs, lang_count, users, user_count, epoch);
     char *blocks_html  = entry_editor_render_blocks(entry, langs, lang_count, epoch);
 
     char *result = NULL;
