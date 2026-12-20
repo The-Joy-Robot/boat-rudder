@@ -49,12 +49,12 @@ sus propias plantillas y reglas:
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="develop_docs/images/epoch-2.jpg" alt="Época 2"><br><sub><b>Época 2</b>: HTML 4.01 y CSS1, como lo muestra Netscape 4</sub></td>
+    <td align="center" width="50%"><img src="develop_docs/images/epoch-2.jpg" alt="Época 2"><br><sub><b>Época 2</b>: HTML 4.01 y CSS1, como lo muestra Internet Explorer 5</sub></td>
     <td align="center" width="50%"><img src="develop_docs/images/epoch-1.jpg" alt="Época 1"><br><sub><b>Época 1</b>: HTML 3.2, sin CSS, como lo muestra NCSA Mosaic</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="develop_docs/images/epoch-0.gif" alt="Época 0"><br><sub><b>Época 0</b>: texto, como lo muestra Lynx</sub></td>
-    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML en la pantalla de un teléfono</sub></td>
+    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML en la pantalla Palm con Neomar</sub></td>
   </tr>
 </table>
 
@@ -188,4 +188,4 @@ MIT. Consulta [LICENCIA](LICENCIA).
 ## Contacto
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com
