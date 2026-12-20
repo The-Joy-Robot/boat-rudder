@@ -48,12 +48,12 @@ its own templates and rules:
 
 <table>
   <tr>
-    <td align="center" width="50%"><img src="develop_docs/images/epoch-2.jpg" alt="Epoch 2"><br><sub><b>Epoch 2</b>: HTML 4.01 and CSS1, as Netscape 4 shows it</sub></td>
+    <td align="center" width="50%"><img src="develop_docs/images/epoch-2.jpg" alt="Epoch 2"><br><sub><b>Epoch 2</b>: HTML 4.01 and CSS1, as Internet Explorer 5 shows it</sub></td>
     <td align="center" width="50%"><img src="develop_docs/images/epoch-1.jpg" alt="Epoch 1"><br><sub><b>Epoch 1</b>: HTML 3.2, no CSS, as NCSA Mosaic shows it</sub></td>
   </tr>
   <tr>
     <td align="center"><img src="develop_docs/images/epoch-0.gif" alt="Epoch 0"><br><sub><b>Epoch 0</b>: text, as Lynx shows it</sub></td>
-    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML on a Palm screen</sub></td>
+    <td align="center"><img src="develop_docs/images/epoch-wap.jpg" alt="WAP"><br><sub><b>WAP</b>: WML on a Palm screen with Neomar</sub></td>
   </tr>
 </table>
 
