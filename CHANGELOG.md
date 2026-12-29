@@ -6,6 +6,18 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 
 ## Unreleased
 
+### Media library
+
+**Added**
+- An image editor: check one picture, then *Edit image*, on the library page or in the entry
+  editor's picker. It crops (freely, to a proportion or to exact pixels), hides areas with a blur
+  or a solid color, draws with a pencil and a highlighter (Shift for straight lines), writes text
+  (font, size, color, bold, background), rotates, mirrors, and adjusts brightness, contrast and
+  saturation, with undo and redo.
+- The result replaces the original, in every entry that shows it, or is saved as a copy.
+- *Background* removes a picture's background and fills it with a color, through a rembg server
+  (free, your own) or remove.bg. Off until chosen in *Settings, Background removal*.
+
 ### Entry editor
 
 **Added**

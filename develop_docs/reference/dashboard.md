@@ -496,6 +496,8 @@ A media library for uploading and managing images used in entries. Requires a da
 | `POST /dashboard/api/media/delete` | Delete items and every size variant |
 | `POST /dashboard/api/media/move` | Move items (files + DB) to another directory |
 | `POST /dashboard/api/media/upload` | Multipart upload → optimizer → DB insert; no directory → author's `default` |
+| `POST /dashboard/api/media/edit` | The image editor's save: replaces the item's files or adds a copy ([media-admin.md](media-admin.md#9-image-editor)) |
+| `POST /dashboard/api/media/cutout` | Removes a picture's background through the provider chosen in Settings |
 | `GET /gallery/<id>` | **Public** gallery page (epoch-aware, no session required) |
 
 **Gallery block** (`elements/gallery/`, `src/modules/entry_page/entry_page.c`): the `gallery` content block type stores semicolon-separated image URLs in `content[].text` and the `media_galleries._id` in `extra_data`. When saving an entry with gallery blocks, the router calls `cms_upsert_media_gallery()` to keep the `media_galleries` collection in sync. Public rendering:

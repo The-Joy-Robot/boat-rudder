@@ -59,16 +59,47 @@ docPage({ link: "docs-media", blocks: [
     p("Check one or more pictures, then:", "Marca una o más imágenes y después:"),
     ul([
         "Copy URL: copies their addresses, to paste a picture into a theme's banner or footer.",
+        "Edit image: opens the image editor, with one picture checked.",
         "Move to...: moves them to another folder. Entries that use them keep working only if you update them, so move pictures before using them.",
         "Delete selected: deletes them and all their versions, after asking. An entry that used one shows nothing in its place.",
     ], [
         "Copy URL: copia sus direcciones, para pegar una imagen en el banner o el pie de un tema.",
+        "Edit image: abre el editor de imágenes, con una sola imagen marcada.",
         "Move to...: las mueve a otra carpeta. Las entradas que las usan siguen funcionando solo si las actualizas, así que mueve las imágenes antes de usarlas.",
         "Delete selected: las borra con todas sus versiones, previa confirmación. Una entrada que usaba una no muestra nada en su lugar.",
     ]),
     p(
         "A click on a picture (not on its checkbox) opens it large; the arrows step through the folder. When the editor opened the library, the large view also has a button that uses the picture on screen and closes both windows: <strong>Use this image</strong> for an image block or a cover, <strong>Add and use selected</strong> for a gallery, which adds it to the pictures already checked.",
         "Un clic en una imagen (no en su casilla) la abre en grande; las flechas recorren la carpeta. Cuando el editor abrió la biblioteca, la vista grande tiene además un botón que usa la imagen en pantalla y cierra ambas ventanas: <strong>Use this image</strong> para un bloque de imagen o una portada, <strong>Add and use selected</strong> para una galería, que la suma a las imágenes ya marcadas."),
+
+    h2("Editing a picture", "Editar una imagen"),
+    p("Check one picture and press <strong>Edit image</strong>. The tools:",
+      "Marca una imagen y presiona <strong>Edit image</strong>. Las herramientas:"),
+    table([
+        ["Tool", "What it does"],
+        ["Crop", "Drag over the part to keep, adjust it, and press Enter. It can keep a proportion or take exact pixels."],
+        ["Blur", "Drag over each area to hide, with a blur or a solid color."],
+        ["Pencil", "Draws in any color and size. Hold Shift for a straight line."],
+        ["Highlighter", "Marks over the picture; what is under it stays readable."],
+        ["Text", "Click where it goes and type. Choose the font, size and color, or put a background behind it; drag it to move it, and click outside to finish. Click a finished text to change it."],
+        ["Rotate", "Turns the picture, or mirrors it."],
+        ["Color", "Brightness, contrast and saturation."],
+        ["Background", "Removes the background and fills it with a color. An Administrator turns it on in Settings, Background removal."],
+    ], [
+        ["Herramienta", "Qué hace"],
+        ["Crop", "Recorta: arrastra sobre la parte que quieres conservar, ajústala y presiona Enter. Puede mantener una proporción o usar píxeles exactos."],
+        ["Blur", "Oculta: arrastra sobre cada zona, con un difuminado o un color sólido."],
+        ["Pencil", "Dibuja con el color y el tamaño que elijas. Mantén Shift para una línea recta."],
+        ["Highlighter", "Remarca sobre la imagen; lo que hay debajo se sigue leyendo."],
+        ["Text", "Haz clic donde va el texto y escribe. Elige la fuente, el tamaño y el color, o ponle un fondo; arrástralo para moverlo y haz clic fuera para terminar. Haz clic en un texto ya puesto para cambiarlo."],
+        ["Rotate", "Gira la imagen o la refleja."],
+        ["Color", "Brillo, contraste y saturación."],
+        ["Background", "Quita el fondo y lo rellena con un color. Un Administrador lo activa en Settings, Background removal."],
+    ]),
+    p("<strong>Replace original</strong> changes the picture everywhere it is used, and can't be undone. <strong>Save a copy</strong> adds a new picture to the same folder.",
+      "<strong>Replace original</strong> cambia la imagen en todos los lugares donde se usa, y no se puede deshacer. <strong>Save a copy</strong> agrega una imagen nueva a la misma carpeta."),
+    note("To hide a password or personal data, use the strong blur or a solid color and replace the original: with a copy, the original stays published at its address.",
+         "Para ocultar una contraseña o datos personales, usa el difuminado fuerte o un color sólido y reemplaza el original: con una copia, el original sigue publicado en su dirección."),
 
     h2("Galleries", "Galerías"),
     p(

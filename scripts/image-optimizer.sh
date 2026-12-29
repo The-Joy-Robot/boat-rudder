@@ -1,6 +1,9 @@
 #!/bin/bash
 
-# Usage: image-optimizer.sh input_folder output_folder [input_file]
+# Usage: image-optimizer.sh input_folder output_folder [input_file [gif|jpg]]
+#
+# The format of _full/_half/_small follows the image's number of colors, or is
+# the one given: an edited image that replaces another keeps its file names.
 #
 # Generates these variants from each image:
 #   _full  - original resolution, optimized
@@ -12,9 +15,10 @@
 INPUT_DIR="$1"
 OUTPUT_DIR="$2"
 INPUT_FILE="$3"
+FORMAT="$4"
 
 if [ -z "$INPUT_DIR" ] || [ -z "$OUTPUT_DIR" ]; then
-    echo "Usage: $0 input_folder output_folder [input_file]"
+    echo "Usage: $0 input_folder output_folder [input_file [gif|jpg]]"
     exit 1
 fi
 
@@ -27,6 +31,10 @@ mkdir -p "$OUTPUT_DIR"
 
 # Returns true if the image has 256 colors or fewer (GIF-safe)
 is_suitable_for_gif() {
+    case "$FORMAT" in
+        gif) return 0 ;;
+        jpg) return 1 ;;
+    esac
     NUM_COLORS=$(magick "$1" -auto-orient -format "%k" info:)
     [ "$NUM_COLORS" -le 256 ]
 }

@@ -1025,10 +1025,9 @@ Next versions, in order of priority:
 
 1. **RSS / JSON feeds**: notifications of new news and blog entries through RSS and JSON feeds.
 2. **News and blog API** for client applications.
-3. **Image editor** in the media library: crop, draw, highlight, rotate, color.
-4. **RealPlayer video server**.
-5. **Micro-BBS**: content and comments through a micro bulletin board system.
-6. **IRC chat**.
+3. **RealPlayer video server**.
+4. **Micro-BBS**: content and comments through a micro bulletin board system.
+5. **IRC chat**.
 
 Also pending:
 

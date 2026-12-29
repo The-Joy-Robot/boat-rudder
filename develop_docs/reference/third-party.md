@@ -62,7 +62,7 @@ Font License 1.1). Fonts uploaded through the dashboard are the site operator's 
 | libmongoc 1.x (+ libbson) | yes | MongoDB | `pkg-config libmongoc-1.0` |
 | libsodium | yes | Argon2id, CSPRNG | `pkg-config libsodium` |
 | libqrencode | yes | QR matrices | `find_library(qrencode)` (no pkg-config file) |
-| libcurl | yes | Outgoing mail over SMTP(S) (`utils/mailer.c`) and the Azure AI Translator calls (`utils/translator.c`) | `pkg-config libcurl` |
+| libcurl | yes | Outgoing mail over SMTP(S) (`utils/mailer.c`), the Azure AI Translator calls (`utils/translator.c`) and background removal (`utils/background_remover.c`) | `pkg-config libcurl` |
 | libm | yes | Math (image scaling) | linked explicitly |
 | libmaxminddb | **optional** | GeoIP country lookup; defines `HAVE_MAXMINDDB` | `pkg-config libmaxminddb` |
 

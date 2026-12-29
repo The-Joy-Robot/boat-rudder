@@ -177,6 +177,7 @@ boat-rudder/
 │       ├── text_excerpt.c/h             # Byte-bounded excerpt of a summary (WML, featured news)
 │       ├── terminal_session.c/h         # terminal block: prompts, commands, output, token colors
 │       ├── translator.c/h               # Azure AI Translator for the entry editor
+│       ├── background_remover.c/h       # rembg / remove.bg for the image editor
 │       ├── theme_catalog.c/h            # Theme discovery/validation under html/themes/
 │       ├── generate_url_theme.c/h       # Template path: html/themes/<theme>/ → html/templates/
 │       ├── code_highlight.c/h           # Server-side syntax highlighting (code-highlighting.md)

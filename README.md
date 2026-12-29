@@ -156,10 +156,9 @@ These are next, in order of priority:
 
 1. RSS and JSON feeds
 2. A news and blog API for client applications
-3. An image editor in the media library: crop, draw, highlight, rotate, color
-4. A RealPlayer video server
-5. Content and comments through a Micro-BBS
-6. Chat over IRC
+3. A RealPlayer video server
+4. Content and comments through a Micro-BBS
+5. Chat over IRC
 
 ## Project layout
 

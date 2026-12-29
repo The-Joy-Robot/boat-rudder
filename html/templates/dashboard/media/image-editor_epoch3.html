@@ -1,0 +1,177 @@
+<dialog class="boat-rudder-image-editor" id="image-editor" aria-label="Image editor" data-cutout="%s">
+  <div class="boat-rudder-image-editor__layout">
+    <header class="boat-rudder-image-editor__bar">
+      <span class="boat-rudder-image-editor__name" data-text="name"></span>
+      <span class="boat-rudder-image-editor__dims" data-text="dims"></span>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.500a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-action="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.500a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <span class="boat-rudder-image-editor__spacer"></span>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="close">Cancel</button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="copy" title="Add the result as a new image; the original stays as it is">Save a copy</button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--primary" type="button" data-action="replace" title="Every entry that shows this image shows the result">Replace original</button>
+    </header>
+
+    <div class="boat-rudder-image-editor__tools" role="toolbar" aria-label="Tools">
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="crop" aria-pressed="false" title="Crop">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+        <span class="boat-rudder-btn__label">Crop</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="blur" aria-pressed="false" title="Blur">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6.5 6.8 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 9.8 12 3 12 3Z"/></svg>
+        <span class="boat-rudder-btn__label">Blur</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="pen" aria-pressed="false" title="Pencil">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.500Z"/></svg>
+        <span class="boat-rudder-btn__label">Pencil</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="mark" aria-pressed="false" title="Highlighter">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.600a2 2 0 0 1-2.8 0l-5.2-5.200a2 2 0 0 1 0-2.800L14 4"/></svg>
+        <span class="boat-rudder-btn__label">Highlighter</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="text" aria-pressed="false" title="Text">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M12 4v16"/><path d="M9 20h6"/></svg>
+        <span class="boat-rudder-btn__label">Text</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="rotate" aria-pressed="false" title="Rotate">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.400L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span class="boat-rudder-btn__label">Rotate</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="color" aria-pressed="false" title="Color">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>
+        <span class="boat-rudder-btn__label">Color</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-tool="cutout" aria-pressed="false" title="Background">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/><path d="M2 2l20 20" stroke-dasharray="2 3"/></svg>
+        <span class="boat-rudder-btn__label">Background</span>
+      </button>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="crop" hidden>
+      <label>Proportions
+        <select class="boat-rudder-input boat-rudder-input--sm" data-field="ratio">
+          <option value="">Free</option>
+          <option value="original">Original</option>
+          <option value="1">1:1</option>
+          <option value="1.3333333333">4:3</option>
+          <option value="1.5">3:2</option>
+          <option value="1.7777777778">16:9</option>
+          <option value="0.75">3:4</option>
+          <option value="0.5625">9:16</option>
+        </select>
+      </label>
+      <label>X <input class="boat-rudder-input boat-rudder-input--sm" type="number" min="0" data-field="crop-x"></label>
+      <label>Y <input class="boat-rudder-input boat-rudder-input--sm" type="number" min="0" data-field="crop-y"></label>
+      <label>Width <input class="boat-rudder-input boat-rudder-input--sm" type="number" min="1" data-field="crop-w"></label>
+      <label>Height <input class="boat-rudder-input boat-rudder-input--sm" type="number" min="1" data-field="crop-h"></label>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--primary" type="button" data-action="crop">Crop</button>
+      <span class="boat-rudder-image-editor__hint">Drag over the part to keep. Enter or a double click crops.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="blur" hidden>
+      <label>Hide with
+        <select class="boat-rudder-input boat-rudder-input--sm" data-field="blur-mode">
+          <option value="2">Strong blur</option>
+          <option value="5">Medium blur</option>
+          <option value="12">Light blur</option>
+          <option value="solid">Solid color</option>
+        </select>
+      </label>
+      <label hidden data-show="solid">Color <input type="color" data-field="solid-color" value="#000000"></label>
+      <span class="boat-rudder-image-editor__hint">Drag over each area to hide. For passwords or personal data use a strong blur or a solid color, and replace the original: a copy leaves it published.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="pen" hidden>
+      <label>Color <input type="color" data-field="pen-color" value="#e11d48"></label>
+      <span class="boat-rudder-image-editor__swatches" data-swatches="pen-color"></span>
+      <label>Size <input type="range" data-field="pen-size" min="1" max="50" value="4"> <output data-output="pen-size"></output></label>
+      <label><input type="checkbox" data-field="pen-line"> Straight lines</label>
+      <span class="boat-rudder-image-editor__hint">Hold Shift for a straight line, or Shift+click to join it to the last point. Ctrl+Shift: steps of 15 degrees.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="mark" hidden>
+      <label>Color <input type="color" data-field="mark-color" value="#fde047"></label>
+      <span class="boat-rudder-image-editor__swatches" data-swatches="mark-color"></span>
+      <label>Size <input type="range" data-field="mark-size" min="1" max="50" value="4"> <output data-output="mark-size"></output></label>
+      <label><input type="checkbox" data-field="mark-line"> Straight lines</label>
+      <span class="boat-rudder-image-editor__hint">Hold Shift for a straight line.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="text" hidden>
+      <label>Font
+        <select class="boat-rudder-input boat-rudder-input--sm" data-field="text-font">
+          <option value="Arial, Helvetica, sans-serif">Sans serif</option>
+          <option value="Georgia, 'Times New Roman', serif">Serif</option>
+          <option value="'Courier New', Courier, monospace">Monospace</option>
+        </select>
+      </label>
+      <label>Color <input type="color" data-field="text-color" value="#000000"></label>
+      <span class="boat-rudder-image-editor__swatches" data-swatches="text-color"></span>
+      <label>Size <input type="range" data-field="text-size" min="8" max="200" value="48"> <output data-output="text-size"></output></label>
+      <label><input type="checkbox" data-field="text-bold"> Bold</label>
+      <label><input type="checkbox" data-field="text-box"> Background</label>
+      <label hidden data-show="text-box"><input type="color" data-field="text-box-color" value="#ffffff" aria-label="Background color"></label>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--primary" type="button" data-action="text-apply">Apply</button>
+      <span class="boat-rudder-image-editor__hint">Click where the text goes and type. Drag any text to move it; click it to change it. Ctrl+Enter or a click outside applies it.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="rotate" hidden>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="rotate-left" title="Left">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.6-6.400L3 8"/><path d="M3 3v5h5"/></svg>
+        <span class="boat-rudder-btn__label">Left</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="rotate-right" title="Right">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.400L21 8"/><path d="M21 3v5h-5"/></svg>
+        <span class="boat-rudder-btn__label">Right</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="flip-h" title="Mirror">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18"/><path d="M8 7 3 17h5Z"/><path d="m16 7 5 10h-5Z"/></svg>
+        <span class="boat-rudder-btn__label">Mirror</span>
+      </button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="flip-v" title="Upside down">
+        <svg class="boat-rudder-btn__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18"/><path d="M7 8 17 3v5Z"/><path d="m7 16 10 5v-5Z"/></svg>
+        <span class="boat-rudder-btn__label">Upside down</span>
+      </button>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="color" hidden>
+      <label>Brightness <input type="range" data-field="brightness" min="-100" max="100" value="0"> <output data-output="brightness"></output></label>
+      <label>Contrast <input type="range" data-field="contrast" min="-100" max="100" value="0"> <output data-output="contrast"></output></label>
+      <label>Saturation <input type="range" data-field="saturation" min="-100" max="100" value="0"> <output data-output="saturation"></output></label>
+      <button class="boat-rudder-btn boat-rudder-btn--sm" type="button" data-action="color-reset">Reset</button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--primary" type="button" data-action="color-apply">Apply</button>
+    </div>
+
+    <div class="boat-rudder-image-editor__options" data-panel="cutout" hidden>
+      <label data-show="cutout-on">New background <input type="color" data-field="cutout-color" value="#ffffff"></label>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--primary" type="button" data-action="cutout" data-show="cutout-on">Remove background</button>
+      <span class="boat-rudder-image-editor__hint" data-show="cutout-on">Fills it with the color; change it afterwards to try others.</span>
+      <span class="boat-rudder-image-editor__hint" data-show="cutout-external">The picture is sent to remove.bg.</span>
+      <span class="boat-rudder-image-editor__hint" data-show="cutout-off">Off: an administrator can turn it on in Settings, Background removal.</span>
+    </div>
+
+    <div class="boat-rudder-image-editor__stage" data-part="stage" tabindex="-1">
+      <div class="boat-rudder-image-editor__canvas" data-part="wrap">
+        <div class="boat-rudder-image-editor__picture" data-part="picture"></div>
+        <canvas class="boat-rudder-image-editor__overlay" data-part="overlay"></canvas>
+        <div class="boat-rudder-image-editor__marquee" data-part="marquee" hidden></div>
+        <div class="boat-rudder-image-editor__crop" data-part="crop" hidden>
+          <span data-handle="nw"></span><span data-handle="n"></span><span data-handle="ne"></span>
+          <span data-handle="w"></span><span data-handle="e"></span>
+          <span data-handle="sw"></span><span data-handle="s"></span><span data-handle="se"></span>
+        </div>
+        <div class="boat-rudder-image-editor__text" data-part="text" hidden>
+          <textarea data-part="textarea" rows="1" wrap="off" spellcheck="false" aria-label="Text"></textarea>
+        </div>
+        <div class="boat-rudder-image-editor__brush" data-part="brush" hidden></div>
+      </div>
+    </div>
+
+    <footer class="boat-rudder-image-editor__foot">
+      <span class="boat-rudder-image-editor__status" data-text="status" role="status"></span>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-action="zoom-out" aria-label="Zoom out">&minus;</button>
+      <span class="boat-rudder-image-editor__zoom" data-text="zoom"></span>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-action="zoom-in" aria-label="Zoom in">+</button>
+      <button class="boat-rudder-btn boat-rudder-btn--sm boat-rudder-btn--ghost" type="button" data-action="zoom-fit">Fit</button>
+    </footer>
+  </div>
+</dialog>

@@ -116,6 +116,7 @@ docPage({ link: "docs-collections", blocks: [
         "                    hide_home_blog, hide_home_news,\n" +
         "                    under_construction, under_construction_page, under_construction_authors,\n" +
         "                    comments_enabled, secret,\n" +
+        "                    cutout_provider, cutout_rembg_url, cutout_removebg_key,\n" +
         "                    translate_provider, translate_azure_key, translate_azure_region,\n" +
         "                    translate_local_url, translate_local_key }\n" +
         "themes            { key, colors: { 40 tokens }, banner_html, footer_html, logo_html, logo,\n" +

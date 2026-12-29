@@ -432,7 +432,7 @@ These scripts are not meant to be called directly but can be if needed. All of t
 | `scripts/create_local_cert.sh` | `createcert` | `./scripts/create_local_cert.sh` |
 | `scripts/install.sh` | `install` | `sudo ./scripts/install.sh [--dir <path>]` - see [`install`](#install) |
 | `scripts/uninstall.sh` | `uninstall` | `sudo ./scripts/uninstall.sh` |
-| `scripts/image-optimizer.sh` | the server, via `popen()` on every media upload | `./scripts/image-optimizer.sh <in_dir> <out_dir> [file]` |
+| `scripts/image-optimizer.sh` | the server, via `popen()` on every media upload and edit | `./scripts/image-optimizer.sh <in_dir> <out_dir> [file [gif\|jpg]]` |
 | `scripts/manifest.sh` | `install` (`create`); manual on a host (`adopt`, `verify`) | `./scripts/manifest.sh create\|adopt\|verify …` |
 | `scripts/boat-rudder-update` | nothing (manual, on an installed host) | `sudo boat-rudder-update status\|check\|install\|rollback\|history` |
 | `scripts/release.sh` | nothing (manual, by the maintainer) | `./scripts/release.sh <version> [--key <file>] [--publish]` |

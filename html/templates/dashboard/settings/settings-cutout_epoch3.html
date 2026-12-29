@@ -1,0 +1,33 @@
+  <section class="boat-rudder-dashboard__panel" id="background-removal">
+    <h2>Background removal</h2>
+    <form method="POST" action="/dashboard/settings/background-removal" class="boat-rudder-dashboard__site-name boat-rudder-card">
+      <label for="cutout_provider">Remove image backgrounds with</label>
+      <div class="boat-rudder-dashboard__site-name-row">
+        <select class="boat-rudder-input" id="cutout_provider" name="cutout_provider">
+          <option value=""%1$s>Off</option>
+          <option value="rembg"%2$s>A rembg server</option>
+          <option value="removebg"%3$s>remove.bg</option>
+        </select>
+        <button class="boat-rudder-btn boat-rudder-btn--primary" type="submit">Save</button>
+      </div>
+      <label for="cutout_rembg_url">rembg server address</label>
+      <div class="boat-rudder-dashboard__site-name-row">
+        <input class="boat-rudder-input" type="url" id="cutout_rembg_url" name="cutout_rembg_url"
+               value="%4$s" maxlength="250" placeholder="http://localhost:7000">
+      </div>
+      <label for="cutout_removebg_key">remove.bg API key</label>
+      <div class="boat-rudder-dashboard__site-name-row">
+        <input class="boat-rudder-input" type="password" id="cutout_removebg_key" name="cutout_removebg_key"
+               value="" maxlength="120" autocomplete="off" placeholder="%5$s">
+        <label class="boat-rudder-dashboard__asset-check">
+          <input type="checkbox" name="cutout_removebg_key_clear" value="1"%6$s> Remove the key
+        </label>
+      </div>
+      <p class="boat-rudder-dashboard__hint">Turns on <em>Background</em> in the media library's image
+         editor. <strong>rembg</strong> is free, with no limit, and the pictures stay on your own
+         machines: run <code>rembg s</code> on this server, or on one it can reach.
+         <strong>remove.bg</strong> is an outside service: each picture is sent to it, and a free
+         account covers 50 images a month. The key is never shown again - leave the field empty to
+         keep it.</p>
+    </form>
+  </section>

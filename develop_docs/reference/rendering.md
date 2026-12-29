@@ -267,7 +267,7 @@ Each visual component has one HTML template per epoch, named `<component>_epoch<
   back this path - the label/value pairing has no fixed shape to hang a template on, so the
   markup is built directly in C for this one case. See "Content block types" below for the full
   list and the epochs each one covers.
-- `dashboard/media/` - templates for the `/dashboard/media` admin page: `media_epoch3.html`, `media-directory-container_epoch3.html`, `media-directory_epoch3.html`, `item-photo_epoch3.html`, `media-modal_epoch3.html`.
+- `dashboard/media/` - templates for the `/dashboard/media` admin page: `media_epoch3.html`, `media-directory-container_epoch3.html`, `media-directory_epoch3.html`, `item-photo_epoch3.html`, `media-modal_epoch3.html`, `image-editor_epoch3.html`.
 
 `%s` placeholders are resolved with `printf`-family formatting, so any literal `%` in a template
 that is itself used as a format string must be written as `%%`. Templates that are only ever

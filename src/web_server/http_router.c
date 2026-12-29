@@ -69,6 +69,7 @@
 #include "../utils/request_site.h"
 #include "../utils/mailer.h"
 #include "../utils/translator.h"
+#include "../utils/background_remover.h"
 #include "../utils/theme_catalog.h"
 #include "../utils/request_user.h"
 #include "../utils/config_loader.h"
@@ -459,6 +460,87 @@ static int media_name_with_extension(char *name, size_t size, const char *ext) {
     if (len + strlen(ext) + 1 > size) return 0;
     memcpy(name + len, ext, strlen(ext) + 1);
     return 1;
+}
+
+// Runs scripts/image-optimizer.sh on `filepath`, writing the variants next to
+// it in `dirpath` and deleting it. `format` is "gif" or "jpg", or "" to let the
+// image's colors decide. Every argument is made of validated [A-Za-z0-9._-]
+// components, so the single quotes cannot be broken out of. The script prints
+// the _full variant it wrote, returned in `full_path`; anything else - an
+// error, its "Skipping ... (not an image)" line, or nothing - means there are
+// no variants: returns 0.
+static int media_run_optimizer(const char *dirpath, const char *filepath, const char *format,
+                               char *full_path, size_t size) {
+    char command[4096];
+    snprintf(command, sizeof(command), "./scripts/image-optimizer.sh '%s' '%s' '%s' '%s'",
+             dirpath, dirpath, filepath, format);
+    LOG_INFO("Running optimizer: %s", command);
+
+    full_path[0] = '\0';
+    FILE *pipe = popen(command, "r");
+    if (pipe) {
+        if (fgets(full_path, (int)size, pipe)) full_path[strcspn(full_path, "\n")] = '\0';
+        pclose(pipe);
+    }
+
+    size_t len = strlen(dirpath);
+    struct stat st;
+    return strncmp(full_path, dirpath, len) == 0 && full_path[len] == '/' &&
+           !strchr(full_path + len + 1, '/') && stat(full_path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+// Turns an edited picture into the variants of a media item, all or none: they
+// are made in a directory of their own beside the item's, and only moved over
+// `name`'s ("photo.jpg") once all five exist, so a failure leaves the item as
+// it was. Returns 0 on success.
+static int media_store_edit(const char *dirpath, const char *name, const char *data, size_t data_len,
+                            const char *image_ext) {
+    static const struct { const char *suffix; int gif; } variants[] = {
+        { "_full", 0 }, { "_half", 0 }, { "_small", 0 }, { "_medium", 1 }, { "_micro", 1 },
+    };
+    const size_t count = sizeof(variants) / sizeof(variants[0]);
+
+    char work[600], upload[700], full[1024], from[1024], to[1024];
+    snprintf(work, sizeof(work), "%s/edit-XXXXXX", dirpath);
+    if (!mkdtemp(work)) {
+        LOG_ERROR("media edit: could not create %s: %s", work, strerror(errno));
+        return -1;
+    }
+    const char *dot = strrchr(name, '.');
+    // Not `name`'s own stem, which may be as long as a file name gets.
+    snprintf(upload, sizeof(upload), "%s/edit%s", work, image_ext);
+
+    int ok = 0;
+    FILE *f = fopen(upload, "wb");
+    if (f) {
+        ok = fwrite(data, 1, data_len, f) == data_len;
+        ok = fclose(f) == 0 && ok;
+    }
+    ok = ok && media_run_optimizer(work, upload, dot + 1, full, sizeof(full));
+
+    char edited[16];
+    snprintf(edited, sizeof(edited), "edit%s", dot);
+    struct stat st;
+    for (size_t i = 0; ok && i < count; i++) {
+        media_variant_path(from, sizeof(from), work, edited, variants[i].suffix, variants[i].gif);
+        ok = stat(from, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0;
+    }
+    for (size_t i = 0; ok && i < count; i++) {
+        media_variant_path(from, sizeof(from), work, edited, variants[i].suffix, variants[i].gif);
+        media_variant_path(to, sizeof(to), dirpath, name, variants[i].suffix, variants[i].gif);
+        if (rename(from, to) != 0) {
+            LOG_ERROR("media edit: could not write %s: %s", to, strerror(errno));
+            ok = 0;
+        }
+    }
+
+    unlink(upload);
+    for (size_t i = 0; i < count; i++) {
+        media_variant_path(from, sizeof(from), work, edited, variants[i].suffix, variants[i].gif);
+        unlink(from);
+    }
+    if (rmdir(work) != 0) LOG_WARN("media edit: could not remove %s: %s", work, strerror(errno));
+    return ok ? 0 : -1;
 }
 
 // Writes an HTML fragment (a media directory <li>) as a 200 response.
@@ -1995,6 +2077,112 @@ static void trim_spaces(char *s) {
     while (len > start && isspace((unsigned char)s[len - 1])) len--;
     memmove(s, s + start, len - start);
     s[len - start] = '\0';
+}
+
+// POST /dashboard/api/media/edit, the image editor's save: multipart `id`,
+// `mode` ("replace" the item's files, keeping its name and so every entry
+// that shows it, or "copy" into a new item beside it) and `file`, the edited
+// picture -> {"ok":true,"name":"..."}.
+static void media_edit(void *ctx, HttpRequest *req, const char *user_id, const char *role) {
+    MultipartResult *mp = parse_multipart(req->body, req->body_length, get_header_value(req, "Content-Type"));
+    const MultipartPart *id_part   = mp ? multipart_find(mp, "id") : NULL;
+    const MultipartPart *mode_part = mp ? multipart_find(mp, "mode") : NULL;
+    const MultipartPart *file      = mp ? multipart_find(mp, "file") : NULL;
+    if (!id_part || !mode_part || !file) {
+        send_simple(ctx, "400 Bad Request", "Invalid request");
+        if (mp) free_multipart(mp);
+        return;
+    }
+
+    char id[25] = "";
+    if (id_part->data_len < sizeof(id)) memcpy(id, id_part->data, id_part->data_len);
+    int replace = mode_part->data_len == 7 && memcmp(mode_part->data, "replace", 7) == 0;
+    const char *image_ext = media_image_extension((const unsigned char *)file->data, file->data_len);
+
+    CmsMediaItem item;
+    const char *ext = NULL;
+    int found = cms_get_media_item_by_id(id, &item);
+    if (found) ext = strrchr(item.name, '.');
+    int known_ext = ext && (strcmp(ext, ".jpg") == 0 || strcmp(ext, ".gif") == 0);
+
+    char dirpath[512], name[256];
+    if (!found) {
+        send_simple(ctx, "404 Not Found", "This image is no longer in the library");
+    } else if (!media_can_manage(role, user_id, item.author_id)) {
+        send_simple(ctx, "403 Forbidden", "You can only edit your own images");
+    } else if (!media_item_paths_valid(&item)) {
+        send_simple(ctx, "400 Bad Request", "This image's file name can't be used");
+    } else if (!image_ext) {
+        send_simple(ctx, "415 Unsupported Media Type", "The edited picture is not an image");
+    } else if (replace && !known_ext) {
+        // The optimizer only writes these two: another name would change.
+        send_simple(ctx, "409 Conflict", "This image can't be replaced: save a copy instead");
+    } else {
+        media_item_dir_path(&item, dirpath, sizeof(dirpath));
+        if (replace) {
+            snprintf(name, sizeof(name), "%s", item.name);
+        } else {
+            int stem = ext ? (int)(ext - item.name) : (int)strlen(item.name);
+            const int max_stem = MEDIA_UPLOAD_STEM_MAX - 7;   // "_edited"
+            snprintf(name, sizeof(name), "%.*s_edited%s", stem > max_stem ? max_stem : stem, item.name,
+                     known_ext ? ext : ".jpg");
+        }
+        char new_id[25];
+        if (!replace && !media_unique_name(dirpath, name, sizeof(name))) {
+            send_simple(ctx, "409 Conflict", "Could not find a free name for the copy");
+        } else if (media_store_edit(dirpath, name, file->data, file->data_len, image_ext) != 0) {
+            send_simple(ctx, "500 Internal Server Error", "The edited picture could not be saved");
+        } else if (!replace && cms_insert_media(name, item.author_id, item.dir_id, new_id) != 0) {
+            CmsMediaItem copy = item;
+            snprintf(copy.name, sizeof(copy.name), "%s", name);
+            media_delete_variants(&copy);
+            send_simple(ctx, "500 Internal Server Error", "The copy could not be added to the library");
+        } else {
+            LOG_INFO("Media edited: %s/%s (%s)", dirpath, name, replace ? "replaced" : "copy");
+            char json[320];
+            snprintf(json, sizeof(json), "{\"ok\":true,\"name\":\"%s\"}", name);
+            char *response = build_json_response(json);
+            if (response) connection_write(ctx, response, strlen(response));
+            free(response);
+        }
+    }
+    free_multipart(mp);
+}
+
+// POST /dashboard/api/media/cutout: the body is a JPEG; answers the PNG the
+// background remover chosen in Settings makes of it.
+static void media_cutout(void *ctx, HttpRequest *req) {
+    const char *ext = req->body_length > 0
+        ? media_image_extension((const unsigned char *)req->body, (size_t)req->body_length) : NULL;
+    if (!ext || strcmp(ext, ".jpg") != 0) {
+        send_simple(ctx, "415 Unsupported Media Type", "Not a JPEG image");
+        return;
+    }
+    CmsCutoutSettings settings;
+    cms_get_cutout_settings(&settings);
+    char *png = NULL;
+    size_t len = 0;
+    char error[200];
+    if (background_remove(settings.provider, settings.removebg_key, settings.rembg_url, req->body,
+                          (size_t)req->body_length, &png, &len, error, sizeof(error)) != 0) {
+        // Shown as text by the editor, but it may quote the service: no markup.
+        char encoded[sizeof(error) * 6];
+        html_encode(encoded, error, sizeof(encoded));
+        send_simple(ctx, "502 Bad Gateway", encoded);
+        return;
+    }
+    char header[256];
+    int n = snprintf(header, sizeof(header),
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: image/png\r\n"
+        "Content-Length: %zu\r\n"
+        "Cache-Control: no-store\r\n"
+        "X-Content-Type-Options: nosniff\r\n"
+        "Connection: close\r\n"
+        "\r\n", len);
+    connection_write(ctx, header, (size_t)n);
+    connection_write(ctx, png, len);
+    free(png);
 }
 
 // POST /dashboard/api/translate: `source`, `target`, `format` (text|html)
@@ -5123,6 +5311,46 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 }
             }
 
+        } else if (strcmp(req.method, "POST") == 0 && strcmp(decoded_url, "/dashboard/settings/background-removal") == 0) {
+            int epoch = resolve_epoch(&req);
+            char user_id[USER_ID_HEX_BUF_SIZE];
+            if (require_admin_session(ctx, &req, epoch, user_id)) {
+                char provider[16], key[128], clear[8], url[256];
+                parse_urlencoded_field(req.body, req.body_length, "cutout_provider", provider, sizeof(provider));
+                parse_urlencoded_field(req.body, req.body_length, "cutout_removebg_key", key, sizeof(key));
+                bool clear_key = parse_urlencoded_field(req.body, req.body_length, "cutout_removebg_key_clear",
+                                                        clear, sizeof(clear)) != 0;
+                parse_urlencoded_field(req.body, req.body_length, "cutout_rembg_url", url, sizeof(url));
+                trim_spaces(key);
+                trim_spaces(url);
+                // An empty key field keeps the stored key: the form never shows it.
+                const char *new_key = key[0] ? key : clear_key ? "" : NULL;
+                if (!url[0]) snprintf(url, sizeof(url), "%s", CUTOUT_REMBG_URL_DEFAULT);
+                CmsCutoutSettings stored;
+                cms_get_cutout_settings(&stored);
+
+                const char *error_message = NULL;
+                if (strcmp(provider, "") != 0 && strcmp(provider, "rembg") != 0 && strcmp(provider, "removebg") != 0)
+                    error_message = "Choose a background remover.";
+                else if (strcmp(provider, "removebg") == 0 && !(new_key ? new_key : stored.removebg_key)[0])
+                    error_message = "remove.bg needs an API key.";
+                else if (new_key && strpbrk(new_key, "\r\n"))
+                    error_message = "The remove.bg key can't have line breaks.";
+                else if (strncmp(url, "http://", 7) != 0 && strncmp(url, "https://", 8) != 0)
+                    error_message = "The rembg server's address must start with http:// or https://.";
+                else if (cms_update_cutout_settings(provider, new_key, url) != 0)
+                    error_message = "Could not save the background removal settings.";
+
+                if (!error_message) {
+                    send_or_error(ctx, build_redirect_response("/dashboard/settings#background-removal", "", epoch),
+                                  req.method, epoch);
+                } else {
+                    char *name = cms_get_site_name();
+                    send_settings_general_page(ctx, &req, epoch, content_lang, name, NULL, error_message, NULL);
+                    free(name);
+                }
+            }
+
         } else if (strcmp(req.method, "POST") == 0 && strcmp(decoded_url, "/dashboard/settings/mail/test") == 0) {
             int epoch = resolve_epoch(&req);
             char user_id[USER_ID_HEX_BUF_SIZE];
@@ -6199,33 +6427,9 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                             } else {
                                 LOG_INFO("Media file saved: %s (%zu bytes)", filepath, file_part->data_len);
 
-                                // Run image optimizer. Every argument is made of
-                                // validated [A-Za-z0-9._-] components, so the single
-                                // quotes cannot be broken out of.
-                                char command[4096];
-                                snprintf(command, sizeof(command),
-                                         "./scripts/image-optimizer.sh '%s' '%s' '%s'",
-                                         dirpath, dirpath, filepath);
-                                LOG_INFO("Running optimizer: %s", command);
-
-                                char optimized_path[1024] = {0};
-                                FILE *pipe = popen(command, "r");
-                                if (pipe) {
-                                    if (fgets(optimized_path, sizeof(optimized_path), pipe))
-                                        optimized_path[strcspn(optimized_path, "\n")] = '\0';
-                                    pclose(pipe);
-                                }
-
-                                // The optimizer prints the _full variant it wrote. Anything
-                                // else - an error, its "Skipping ... (not an image)" line, or
-                                // nothing - means no variants exist: discard the upload
-                                // instead of publishing the raw file.
-                                size_t dlen = strlen(dirpath);
-                                struct stat ost;
-                                int optimized_ok = strncmp(optimized_path, dirpath, dlen) == 0 &&
-                                                   optimized_path[dlen] == '/' &&
-                                                   !strstr(optimized_path + dlen + 1, "/") &&
-                                                   stat(optimized_path, &ost) == 0 && S_ISREG(ost.st_mode);
+                                char optimized_path[1024];
+                                int optimized_ok = media_run_optimizer(dirpath, filepath, "", optimized_path,
+                                                                       sizeof(optimized_path));
 
                                 if (!optimized_ok) {
                                     LOG_WARN("media upload: optimizer produced no output for %s ('%s')",
@@ -6265,6 +6469,28 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     }
                     connection_close(ctx);
                 }
+            }
+
+        } else if (strcmp(req.method, "POST") == 0 &&
+                   strcmp(decoded_url, "/dashboard/api/media/edit") == 0) {
+            int epoch = resolve_epoch(&req);
+            if (!dashboard_allowed(&req, epoch)) {
+                send_simple(ctx, "403 Forbidden", "Forbidden");
+            } else {
+                char user_id[USER_ID_HEX_BUF_SIZE];
+                char role[USER_ROLE_BUF_SIZE];
+                if (require_dashboard_session_role(ctx, &req, epoch, user_id, role, sizeof(role)))
+                    media_edit(ctx, &req, user_id, role);
+            }
+
+        } else if (strcmp(req.method, "POST") == 0 &&
+                   strcmp(decoded_url, "/dashboard/api/media/cutout") == 0) {
+            int epoch = resolve_epoch(&req);
+            if (!dashboard_allowed(&req, epoch)) {
+                send_simple(ctx, "403 Forbidden", "Forbidden");
+            } else {
+                char user_id[USER_ID_HEX_BUF_SIZE];
+                if (require_dashboard_session(ctx, &req, epoch, user_id)) media_cutout(ctx, &req);
             }
 
         } else if (strcmp(req.method, "POST") == 0 &&

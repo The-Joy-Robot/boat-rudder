@@ -43,6 +43,7 @@
     <div class="boat-rudder-media__grid-toolbar">
       <button class="boat-rudder-media__select-btn boat-rudder-btn boat-rudder-btn--primary" id="btn-media-use" onclick="getSelectedMediaIds()" disabled%3$s>Use selected</button>
       <button class="boat-rudder-media__select-btn boat-rudder-btn" id="btn-media-copy" onclick="copySelectedMediaUrls()" data-base-url="%4$s" disabled>Copy URL</button>
+      <button class="boat-rudder-media__select-btn boat-rudder-btn" id="btn-media-edit" onclick="editSelectedMedia()" title="Select one image to edit it" disabled>Edit image</button>
       <button class="boat-rudder-media__select-btn boat-rudder-btn boat-rudder-btn--primary" id="btn-media-move" onclick="openMoveMediaPicker()" disabled>Move to...</button>
       <button class="boat-rudder-media__select-btn boat-rudder-btn--danger boat-rudder-btn" id="btn-media-delete" onclick="deleteSelectedMedia()" disabled>Delete selected</button>
     </div>
@@ -65,6 +66,7 @@
   </div>
 </div>
 
+%5$s
 <script>
 (function () {
   // Gallery modal globals
@@ -79,7 +81,8 @@
   var MEDIA_PAGE = 36;
 
   // "Use selected", "Copy URL", "Move to..." and "Delete selected" act on the
-  // selection, so they are disabled while nothing is selected. Called after every change to it:
+  // selection, so they are disabled while nothing is selected; "Edit image"
+  // takes exactly one. Called after every change to it:
   // a checkbox click, Escape (the first press clears the selection, the next
   // closes the picker), and a grid reload (which drops it).
   window.updateMediaSelectionButtons = function () {
@@ -88,6 +91,8 @@
       var btn = document.getElementById(id);
       if (btn) btn.disabled = none;
     });
+    var edit = document.getElementById('btn-media-edit');
+    if (edit) edit.disabled = document.querySelectorAll('.boat-rudder-media__photo--selected').length !== 1;
     if (none) closeMoveMediaPicker();
   };
 
@@ -151,7 +156,7 @@
           // Stored names are bare; the viewer wants the generated _full variant.
           var urls = items.map(function (it) {
             return it.querySelector('input[name="media-item-url"]').value
-                     .replace(/(\.[A-Za-z0-9]+)$/, '_full$1');
+                     .replace(/(\.[A-Za-z0-9]+)$/, '_full$1') + editedVersion(it);
           });
           // Only when picking for the editor ("Use selected" is hidden on
           // /dashboard/media and in the customizer's browse-only modal).
@@ -194,6 +199,7 @@
     window.addEventListener('keydown', function (e) {
       var viewer = document.getElementById('imageModal');
       if (viewer && viewer.classList.contains('boat-rudder-modal--active')) return;
+      if (document.querySelector('.boat-rudder-image-editor[open]')) return; // it has its own Escape
       if (e.key === 'Escape') {
         var media = document.querySelector('.boat-rudder-media--dirs-open');
         if (media) { window.toggleMediaDirectories(false); return; }
@@ -373,12 +379,78 @@
     reloadMediaGrid(current ? current.value : '');
   }
 
+  // A replaced image keeps its URL, and this page would go on showing the
+  // picture it already has: its URLs carry the time of the edit from then on.
+  window.boatRudderEditedMedia = window.boatRudderEditedMedia || {};
+
+  function editedVersion(item) {
+    var at = window.boatRudderEditedMedia[item.querySelector('input[name="media-item-id"]').value];
+    return at ? '?v=' + at : '';
+  }
+
+  function refreshEditedThumbs() {
+    document.querySelectorAll('.boat-rudder-media__photo').forEach(function (item) {
+      var version = editedVersion(item);
+      if (!version) return;
+      var thumb = item.querySelector('.boat-rudder-media__photo-thumb');
+      var url = item.querySelector('input[name="media-item-url"]').value;
+      thumb.style.backgroundImage = "url('" + url.replace(/(\.[A-Za-z0-9]+)$/, '_small$1') + version + "')";
+    });
+  }
+
+  // "Edit image": the editor (/assets/js/image-editor.js) loads on first use.
+  window.editSelectedMedia = function () {
+    var item = document.querySelector('.boat-rudder-media__photo--selected');
+    if (!item) return;
+    var url = item.querySelector('input[name="media-item-url"]').value;
+    var id = item.querySelector('input[name="media-item-id"]').value;
+
+    function open() {
+      window.openImageEditor(document.getElementById('image-editor'), {
+        id: id,
+        name: item.querySelector('.boat-rudder-media__photo-name').textContent,
+        url: url.replace(/(\.[A-Za-z0-9]+)$/, '_full$1')
+      }, function (mode, name) {
+        if (mode === 'replace') {
+          window.boatRudderEditedMedia[id] = Date.now();
+          // The other pages this browser shows it on: it may keep a picture
+          // for an hour, as it does a script.
+          var base = url.replace(/\.[A-Za-z0-9]+$/, ''), ext = url.slice(base.length);
+          ['_full' + ext, '_half' + ext, '_small' + ext, '_medium.gif', '_micro.gif'].forEach(function (v) {
+            fetch(base + v, { cache: 'reload' }).catch(function () {});
+          });
+        }
+        refreshSelectedDirectory();
+        var feedbackEl = document.getElementById('upload-feedback');
+        if (!feedbackEl) return;
+        var note = document.createElement('div');
+        note.className = 'boat-rudder-media__progress-item';
+        note.textContent = (mode === 'replace' ? 'Replaced: ' : 'Saved a copy: ') + name;
+        feedbackEl.appendChild(note);
+        setTimeout(function () { note.remove(); }, 4000);
+      });
+    }
+
+    if (window.openImageEditor) { open(); return; }
+    // The browser may keep a script for an hour (static_file_server.c), and
+    // an older editor wouldn't know this page's tools: check for a newer one.
+    var src = '/assets/js/image-editor.js';
+    fetch(src, { cache: 'no-cache' }).catch(function () {}).then(function () {
+      var script = document.createElement('script');
+      script.src = src;
+      script.onload = open;
+      script.onerror = function () { script.remove(); alert('Could not load the image editor.'); };
+      document.head.appendChild(script);
+    });
+  };
+
   // Media contents
   function getMediaContents(directoryId, start, end) {
     return fetch('/dashboard/api/media/contents?directory=' + directoryId + '&start=' + start + '&end=' + end + '&order=desc')
     .then(function (r) { return r.text(); })
     .then(function (html) {
       document.getElementById('media-content-dynamically').innerHTML += html;
+      refreshEditedThumbs();
       return html;
     })
     .catch(function (err) { console.error('Error:', err); return ''; });

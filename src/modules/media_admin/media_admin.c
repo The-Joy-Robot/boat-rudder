@@ -1,4 +1,5 @@
 #include "media_admin.h"
+#include "../../db/cms_site_settings.h"
 #include "../../utils/config_loader.h"
 #include "../../utils/generate_url_theme.h"
 #include "../../utils/http_utils.h"
@@ -110,11 +111,21 @@ static char *render_media(int epoch, const CmsMediaDirectory *dirs, size_t dir_c
     char base[sizeof(public_url) * 6];
     html_encode(base, public_url, sizeof(base));
 
+    // The image editor's dialog, told whether it can remove backgrounds.
+    CmsCutoutSettings cutout;
+    cms_get_cutout_settings(&cutout);
+    char *editor_tpl = load_template("dashboard/media/image-editor_epoch%d.html", epoch);
+    char *editor_html = editor_tpl ? render_template(editor_tpl, cutout.provider) : NULL;
+
     char *result = render_template(tpl,
         dirs_html ? dirs_html : "",
         items_html ? items_html : "",
         picker ? "" : " hidden",
-        base);
+        base,
+        editor_html ? editor_html : "");
+
+    free(editor_tpl);
+    free(editor_html);
 
     free(dirs_html);
     free(items_html);

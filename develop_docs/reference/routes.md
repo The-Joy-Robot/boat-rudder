@@ -134,6 +134,7 @@ title `{{SITE_NAME}} - Dashboard`.
 | `POST` | `/dashboard/comments/commenter/<id>/block` · `/unblock` · `/block-delete` | E3, A | `cms_comments_block()` | Block (and delete everything from) a commenter's email |
 | `POST` | `/dashboard/settings/comments` | E3, A | `cms_update_comments_enabled()` | Field `comments_enabled`; can't turn on without mail |
 | `POST` | `/dashboard/settings/translation` | E3, A | `cms_update_translate_settings()` | Fields `translate_provider` (`""`/`azure`/`local`), `translate_azure_key` (empty keeps the stored one), `translate_azure_key_clear`, `translate_azure_region` (letters, digits, dashes), `translate_local_url`, `translate_local_key`; `302 /dashboard/settings#translation`, or the page with the reason |
+| `POST` | `/dashboard/settings/background-removal` | E3, A | `cms_update_cutout_settings()` | Fields `cutout_provider` (`""`/`rembg`/`removebg`), `cutout_rembg_url` (`http://` or `https://`; empty means `http://localhost:7000`), `cutout_removebg_key` (empty keeps the stored one), `cutout_removebg_key_clear`; `302` back to `#background-removal`, or the page with the error |
 | `POST` | `/dashboard/settings/mail/test` | E3, A | `mailer_enqueue()` | Test email to the admin's own address; `302 /dashboard/settings?mail=queued\|no-email\|failed#comments` |
 | `GET` | `/dashboard/categories` | E3, A+Au | `categories_admin_list()` | Edit / Delete buttons only for **A** |
 | `GET`/`POST` | `/dashboard/categories/new` | E3, A+Au | `categories_admin_form()` / `cms_create_category()` | Fields `name_<lang>` |
@@ -239,6 +240,8 @@ Errors are plain text. Detailed in [media-admin.md](media-admin.md).
 | `POST` | `/dashboard/api/media/delete` | `cms_delete_media()` + unlink of every size variant | Field `ids` (comma-separated). **OwnMedia** per item; `403` if none was allowed |
 | `POST` | `/dashboard/api/media/move` | `cms_move_media()` + `rename()` of every variant | Fields `ids` (comma-separated), `dest_dir`; **OwnMedia** on the destination and per item, and only between directories of the item's own author; plain-text result |
 | `POST` | `/dashboard/api/media/upload` | file write + `scripts/image-optimizer.sh` + `cms_insert_media()` | `{ok, filename, dir_id}`; multipart `file` (JPEG/PNG/GIF/WebP by magic bytes, else `415`; stored under that format's extension whatever the name said), `media-directory-selected` (empty → author's `default` directory; another author's: **OwnMedia** - an Administrador uploads into it, the file landing in that author's `posts/<username>/` tree and the item recorded as theirs; an Autor gets `403`) |
+| `POST` | `/dashboard/api/media/edit` | `media_edit()` → `scripts/image-optimizer.sh` | `{ok, name}`; multipart `id`, `mode` (`replace`/`copy`), `file`. `404`, `403`, `409`, `415` as text. See [media-admin.md](media-admin.md#9-image-editor) |
+| `POST` | `/dashboard/api/media/cutout` | `background_remove()` | `image/png`, the JPEG in the body without its background; `502` with the reason as text when off or the service fails |
 
 ### Theme assets
 

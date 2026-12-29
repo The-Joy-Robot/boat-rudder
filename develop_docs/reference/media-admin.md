@@ -107,7 +107,8 @@ user's** username and the directory name sent by the client.
 
 ## 3. Image optimizer (`scripts/image-optimizer.sh`)
 
-Runs after each upload via `popen()`. Requires `imagemagick` (magick), `jpegoptim`, `gifsicle`.
+Runs after each upload and each edit (section 9) via `popen()`; an edit adds the format, `gif` or `jpg`, so the
+file names stay. Requires `imagemagick` (magick), `jpegoptim`, `gifsicle`.
 
 For each uploaded image, generates 5 variants and deletes the original:
 
@@ -153,6 +154,7 @@ Shared (theme-agnostic) since the split between `html/templates/` and `html/them
 | `media-directory_epoch3.html` | 13 | `<li>` with hidden inputs (id × 3, name × 4, parent, author name, author id), and after the name the owner (`owner_label`: `<span class="boat-rudder-media__dir-owner">(Me)</span>` or the owner's name, HTML-encoded; empty for an Autor). Supports inline rename (hidden input shown on rename action). |
 | `item-photo_epoch3.html` | 8 | Photo card: `%s` = id (×3), thumb path, name, id (×2), content path |
 | `media-modal_epoch3.html` | 1 | Modal wrapper: `%s` = media page HTML |
+| `image-editor_epoch3.html` | 1 | The image editor's `<dialog>`: `%s` = `cutout_provider`. Rendered into `media_epoch3.html` |
 
 ---
 
@@ -252,6 +254,8 @@ the filesystem. See [security.md](security.md#media-ownership).
 | `POST /dashboard/api/media/delete` | POST | `ids` → unlink every variant (plus the base-name symlink older uploads have) + delete records, for the items the caller may manage. `403` if none, `500` if every allowed id failed, else `200` |
 | `POST /dashboard/api/media/move` | POST | `ids`, `dest_dir` → rename every variant + `$set dir_id`. `400` unknown destination, `403` destination or items not the caller's, or items of a different author than the destination |
 | `POST /dashboard/api/media/upload` | POST | Multipart `file` + `media-directory-selected`; no/unknown directory → `default`, another author's → `403`. JPEG/PNG/GIF/WebP by magic bytes, else `415`; the file is stored under its real format's extension (`photo.jpg` holding a WebP → `photo.webp`). The name is sanitized (`media_sanitize_upload_name()`: spaces and dots before the extension → `_`, anything outside `[A-Za-z0-9_-]` dropped, empty → `image`) and made unique in its directory (`media_unique_name()`: `photo_2`, `photo_3`...; `photo.png` and `photo.jpg` count as the same name, since they'd share their variants). Optimizer, DB insert; if the optimizer reports no output the upload is deleted (`415`). Returns `{"ok":true,"filename":"...","dir_id":"..."}`. |
+| `POST /dashboard/api/media/edit` | POST | Multipart `id`, `mode` (`replace` / `copy`), `file` - see section 9. `404` unknown item, `403` not the caller's, `415` not an image, `409` a `replace` of an item that isn't `.jpg`/`.gif`. Returns `{"ok":true,"name":"..."}` |
+| `POST /dashboard/api/media/cutout` | POST | Body: a JPEG. Returns the PNG `background_remove()` gets for it, or `502` with the reason as text |
 | `GET /gallery/<id>` | GET | **Public** (no session). Epoch 3: thumbnail grid page. Epochs 1-2: paginated viewer with prev/next + thumbnails. Epochs -1/0: QR code to the gallery. |
 
 ---
@@ -274,3 +278,47 @@ Every epoch's page has a "Back to <entry title>" link to the entry the gallery b
 (`media_galleries.entry_id`, `cms_get_entry_backlink()`), falling back to `history.back()`.
 
 All epochs use `cms_get_media_gallery(id_hex, &gallery)` to read the URL array from MongoDB.
+
+---
+
+## 9. Image editor
+
+*Edit image*, enabled with exactly one picture selected, opens a full-window `<dialog>`
+(`image-editor_epoch3.html`) driven by `html/assets/js/image-editor.js`, which the page loads on
+first use, after checking the server for a newer one (browsers may keep static files for an hour). It works on `/dashboard/media` and inside the pickers. Everything but saving and
+finding a background happens in the browser, on a canvas.
+
+**Operations.** An edit is a list of operations over the original `_full` picture, in its own
+pixels: `crop`, `rotate`, `flip`, `stroke`, `text`, `blur`, `solid`, `color`, `cutout`. A new one is
+applied to the canvas; undo goes back to the previous list and applies it from the original.
+
+| Tool | Notes |
+|---|---|
+| Crop | Drag, then move it or its 8 handles, set a proportion or type X/Y/width/height; arrows nudge it (Shift: 10 px). Enter, a double click or *Crop* applies |
+| Blur | Each dragged area is replaced with the average colors of a few large cells, spread smoothly (`blurArea()`). Unlike a gaussian blur it can't be reversed: the detail is gone. *Strong* leaves 2 cells across the area's short side, *Medium* 5, *Light* 12 (still readable on a single line of text). Or a solid color |
+| Pencil, Highlighter | Shift while dragging: a straight line from where it was pressed. Shift+click: a line from the end of the last stroke. Ctrl+Shift: steps of 15 degrees. *Straight lines* does it without a keyboard. The highlighter multiplies, so what is under it stays readable |
+| Text | A click opens a textarea over that spot, styled as the result (`placeText()`). Dragging a text moves it, typed or applied; a click on an applied one edits it, in its place in the list (`textAt()`; not one from before a crop or a rotation, unless that is undone). Sans serif, serif or monospace, size, color, bold and an optional background box. Ctrl+Enter, a click outside, *Apply*, another tool or saving draws it (`drawText()`), Escape drops it. Lines break only where Enter was pressed |
+| Rotate | 90 degrees either way, mirror, upside down |
+| Color | Brightness, contrast, saturation: previewed with a CSS filter, applied with the same math |
+| Background | Sends a copy of up to 1600 px to `/dashboard/api/media/cutout` and uses only the transparency of the answer, stretched over the full-size picture. The background becomes a color: photos are stored as JPEG, which has no transparency |
+
+**Saving** (`media_edit()`, `media_store_edit()` in `http_router.c`). The browser sends a JPEG, or
+a PNG for a `.gif` item, under the 10 MB body limit. The optimizer runs in a temporary directory
+beside the item's, with the item's own format; the five variants are moved into place only once
+all exist, so a failure leaves the item untouched.
+- *Replace original* writes over the item's variants: same name, same URL, so every entry that
+  shows it shows the result. The previous picture is gone. The library page adds `?v=` to that
+  picture's URLs and refreshes the editor's own browser cache. A visitor who had already seen the
+  picture may keep the previous one for up to an hour (`max-age=3600`, `static_file_server.c`).
+- *Save a copy* adds `<name>_edited` to the same directory, with the same owner. **The original
+  stays published at its URL**: to hide private data, replace it.
+
+An animated GIF keeps only its first frame; the editor says so when it opens one.
+
+**Background removal** (`src/utils/background_remover.c`) is off until an Administrador picks a
+provider in `/dashboard/settings#background-removal`. The server makes the call:
+- `rembg`: `POST <address>/api/remove`, field `file`, to a
+  [rembg](https://github.com/danielgatis/rembg) server (`rembg s`, port 7000 by default). Free and
+  self-hosted. Its first use downloads a model, hence the 120 s limit.
+- `removebg`: remove.bg's API with the stored key, always at its free `preview` size (0.25
+  megapixels). The picture leaves the site.
