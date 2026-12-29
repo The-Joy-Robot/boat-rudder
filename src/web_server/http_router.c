@@ -1988,6 +1988,15 @@ static int is_site_language(const char *code) {
     return found;
 }
 
+// Drops leading and trailing whitespace from `s`, in place.
+static void trim_spaces(char *s) {
+    size_t start = 0, len = strlen(s);
+    while (start < len && isspace((unsigned char)s[start])) start++;
+    while (len > start && isspace((unsigned char)s[len - 1])) len--;
+    memmove(s, s + start, len - start);
+    s[len - start] = '\0';
+}
+
 // POST /dashboard/api/translate: `source`, `target`, `format` (text|html)
 // and up to TRANSLATOR_MAX_TEXTS `text` fields, translated through Azure
 // (the "local" provider is called by the editor's browser instead) ->
@@ -5049,6 +5058,10 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 parse_urlencoded_field(req.body, req.body_length, "translate_azure_region", region, sizeof(region));
                 parse_urlencoded_field(req.body, req.body_length, "translate_local_url", url, sizeof(url));
                 parse_urlencoded_field(req.body, req.body_length, "translate_local_key", local_key, sizeof(local_key));
+                // Pasted from the Azure portal, a key or region can bring
+                // spaces along, which Azure refuses.
+                trim_spaces(key);
+                trim_spaces(region);
                 // An empty key field keeps the stored key: the form never shows it.
                 const char *new_key = key[0] ? key : clear_key ? "" : NULL;
                 if (!url[0]) snprintf(url, sizeof(url), "%s", TRANSLATE_LOCAL_URL_DEFAULT);

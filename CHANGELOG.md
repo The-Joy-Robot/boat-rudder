@@ -15,6 +15,15 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   stay in the previous author's folder, so their addresses do not change. An entry with no
   author, or whose author was deleted or changed role, keeps it until another one is picked.
 
+### Translation
+
+**Changed**
+- When Azure refuses the key or the region, the editor's message adds Azure's own reason.
+
+**Fixed**
+- Spaces around the Azure key or region, as they can come when pasted from the Azure portal, are
+  dropped on save: Azure refused them.
+
 ### Theme customizer
 
 **Fixed**

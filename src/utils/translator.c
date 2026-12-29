@@ -70,6 +70,9 @@ static void azure_error(long status, const char *region, const Buffer *body, cha
     if (status == 401 && !region[0])
         snprintf(error, error_size, "Azure refused the key. No region is saved: add your Translator "
                  "resource's Location/Region (e.g. eastus) in Settings, Translation");
+    else if (status == 401 && message)
+        snprintf(error, error_size, "Azure refused the key or the region (%.40s): %.90s - check both "
+                 "in Settings, Translation", region, message);
     else if (status == 401)
         snprintf(error, error_size, "Azure refused the key or the region (%.40s): check both in "
                  "Settings, Translation", region);
