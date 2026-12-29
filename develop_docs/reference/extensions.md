@@ -24,7 +24,7 @@ A complete example, built step by step - `notes`, each user's own list of notes 
 |---|---|
 | **Finds it** | Every directory under `extensions/` (next to `configs/` and `html/`) holding an `extension.conf` |
 | **Enables / disables it** | `/dashboard/settings/extensions` (admin). A newly installed extension is **disabled** until an admin enables it; the choice is stored in the `extensions` collection and survives restarts |
-| **Runs it** | Starts the program of every enabled extension, restarts it if it exits (1 s, 2 s… apart; after 5 exits within 60 s it is marked *Failed* until re-enabled), stops it with `SIGTERM` (then `SIGKILL` after 3 s) when disabled or when the server stops |
+| **Runs it** | Starts the program of every enabled extension, restarts it if it exits (1 s, 2 s… apart; after 5 exits within 60 s it is marked *Failed* until restarted or re-enabled), stops it with `SIGTERM` (then `SIGKILL` after 3 s) when disabled or when the server stops |
 | **Mounts it** | Its pages live at `/dashboard/ext/<name>/…` |
 | **Guards it** | Same as every dashboard page: epoch 3 only, a valid session, the CSRF token on every POST, a *viewer*'s POSTs refused - all checked **before** the request reaches the extension |
 | **Frames it** | An HTML answer is wrapped in the site's layout: menu, theme, the dashboard's stylesheet, the CSRF script |
@@ -58,8 +58,9 @@ nav=Notes|/                        ; optional, dashboard menu link: label|path b
 ```
 
 A manifest that fails any check is listed as *Can't be used* with the reason, and can't be
-enabled. The directory is re-read every time the admin page loads, so installing or fixing an
-extension needs no server restart.
+enabled. The directory is re-read every time the admin page loads, and an extension's manifest
+each time its program is launched, so installing or fixing an extension needs no server restart.
+An enabled extension whose manifest was unusable starts by itself once it is right.
 
 ## 4. The process
 
@@ -196,8 +197,12 @@ make install DEST=/path/to/site/extensions/myext   # copy extension.conf + the p
 # then /dashboard/settings/extensions -> Enable
 ```
 
-Updating is installing over it; the supervisor restarts the program when it exits, so after a
-new binary is in place, disable and enable it (or stop its process). Removing: disable it, then
+Updating is installing over it, then pressing **Update to x.y.z** on that page: the running
+process is stopped and the installed program started. The *Available version* column is the
+installed manifest's `version`; the badge next to it (*Running 0.1.0*) is the version the process
+was launched with, so raise `version` in every release - with the same one, the button reads
+**Restart** and does the same. The page follows the state by itself
+(`html/assets/js/extensions.js`); reload it to see a version installed since. Removing: disable it, then
 delete its directory; its `ext_<name>_*` collections stay until dropped by hand.
 
 ## 7. Trying an extension by hand

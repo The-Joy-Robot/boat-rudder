@@ -56,15 +56,6 @@ int mongodb_manager_init(const char *uri, const char *db_name) {
     return 0;
 }
 
-void mongodb_manager_cleanup(void) {
-    if (global_pool) {
-        mongoc_client_pool_destroy(global_pool);
-        global_pool = NULL;
-        mongoc_cleanup();
-        LOG_DEBUG("MongoDB client pool destroyed");
-    }
-}
-
 int mongodb_manager_is_ready(void) {
     return global_pool != NULL;
 }

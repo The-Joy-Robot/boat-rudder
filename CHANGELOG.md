@@ -15,6 +15,32 @@ Updates page shows them. Changes not released yet go under `## Unreleased
   stay in the previous author's folder, so their addresses do not change. An entry with no
   author, or whose author was deleted or changed role, keeps it until another one is picked.
 
+### Extensions
+
+**Added**
+- *Update to x.y.z* on the Extensions page, when the installed version is not the one running,
+  and *Restart* otherwise: one click replaces the process with the installed version, instead of
+  disabling and enabling the extension.
+
+**Changed**
+- The status shows the version that is running (*Running 0.3.3*), and the version column, now
+  *Available version*, the installed one.
+- The page follows each extension's state by itself, with no reload, and shows *Stopping* until
+  the process is gone.
+- The buttons have icons and sit in one row, like the other lists.
+
+**Fixed**
+- Enabling an extension again right after disabling it no longer counts its stop as a crash.
+- An enabled extension whose files were read while being replaced starts by itself once they are
+  complete.
+
+### Server
+
+**Fixed**
+- Stopping the server while MongoDB is down no longer waits for the database (up to 30 s, enough
+  for systemd to kill it). Open HTTPS connections get 3 s to finish, instead of 10, and all the
+  waits together 8 s at most.
+
 ### Translation
 
 **Changed**

@@ -5,7 +5,8 @@
   <h1>Extensions</h1>
   <p>Programs installed in this site's <code>extensions/</code> directory. An enabled
      extension runs alongside the site and adds its own pages to the dashboard; a
-     disabled one does not run at all. How to build one:
+     disabled one does not run at all. After installing a new version, press Update to
+     run it. How to build one:
      <code>develop_docs/reference/extensions.md</code>.</p>
 %s
   <div class="boat-rudder-dashboard__table-scroll">
@@ -13,14 +14,16 @@
     <thead>
       <tr>
         <th>Extension</th>
-        <th>Version</th>
+        <th>Available version</th>
         <th>Status</th>
         <th>Actions</th>
       </tr>
     </thead>
-    <tbody>
+    <tbody id="extensions-rows">
 %s
     </tbody>
   </table>
   </div>
 </section>
+
+<script src="/assets/js/extensions.js" defer></script>

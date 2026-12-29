@@ -550,9 +550,9 @@ SIGINT / SIGTERM
 
 main loop exits (≤ 1 s)
   │
-  ├─ category_ranking_stop()       join the ranking thread
+  ├─ category_ranking_stop()       join the ranking thread (≤ 1 s)
   │
-  ├─ mailer_stop()                 wake and join the sender thread
+  ├─ mailer_stop()                 wake and join the sender thread (≤ 3 s)
   │
   ├─ extensions_stop()
   │     join the supervisor; SIGTERM every extension, SIGKILL after 3 s; remove sockets
@@ -564,22 +564,25 @@ main loop exits (≤ 1 s)
   ├─ server_stop()
   │     running = 0; close(server_fd_http); close(server_fd_https)
   │     join accept thread (≤ 1 s select timeout)
-  │     [if TLS] wait on conn_cond until active_connections == 0 (≤ 10 s), then
-  │              tls_free_context(ssl_ctx)  ← avoids use-after-free with in-flight handshakes
-  │     stop + join the IP-table cleanup thread; free(ip_table)
+  │     [if TLS] wait on conn_cond until active_connections == 0 (≤ 3 s)
+  │     stop + join the IP-table cleanup thread
+  │     no connection left: tls_free_context(ssl_ctx); free(ip_table)
+  │
+  ├─ a thread was left running (shutdown_abandoned()): _exit(0), freeing nothing it uses
   │
   ├─ geoip_cleanup()            MMDB_close (no-op without libmaxminddb)
   │
-  ├─ translator_cleanup()
-  │
-  └─ mongodb_manager_cleanup()
-        mongoc_client_pool_destroy() + mongoc_cleanup()
+  └─ translator_cleanup()
 ```
 
-Detached connection threads are not joined. Each is bounded by `connection_io_timeout_secs`
-per read/write, which is what keeps the 10 s TLS drain wait realistic; on a plain-HTTP-only
-server nothing waits for them. The systemd unit allows 10 s (`TimeoutStopSec=10`) before
-`SIGKILL`.
+The MongoDB client pool is not destroyed: it ends with the process. `mongoc_client_pool_destroy()`
+would tell the database to end its sessions, which blocks for 30 s when it is down. For the same
+reason the ranking and mail threads and the open connections are waited for with a limit
+(`utils/shutdown.c`), and 8 s for all of them together: they may be waiting for the database. A message cut off mid-send is requeued at the next start.
+
+Detached connection threads are not joined; on a plain-HTTP-only server nothing waits for them.
+The systemd unit allows 10 s (`TimeoutStopSec=10`) before `SIGKILL`: the 8 s limit, after the
+main loop's 1 s, stays under it.
 
 ---
 

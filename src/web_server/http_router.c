@@ -2872,6 +2872,22 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     }
                 }
 
+            } else if (strcmp(decoded_url, "/dashboard/api/extensions") == 0) {
+                int epoch = resolve_epoch(&req);
+                if (!dashboard_allowed(&req, epoch)) {
+                    send_simple(ctx, "403 Forbidden", "Forbidden");
+                } else {
+                    char user_id[USER_ID_HEX_BUF_SIZE];
+                    if (require_admin_session(ctx, &req, epoch, user_id)) {
+                        // No rescan: read while files are being copied in, a
+                        // half-installed extension would count as broken.
+                        char *json = extensions_admin_status_json(epoch);
+                        char *response = json ? build_json_response(json) : NULL;
+                        free(json);
+                        send_or_error(ctx, response, req.method, epoch);
+                    }
+                }
+
             } else if (strcmp(decoded_url, "/dashboard/settings/extensions") == 0) {
                 int epoch = resolve_epoch(&req);
 
@@ -4078,6 +4094,17 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                 const char *target = rc == 0  ? "/dashboard/settings/extensions"
                                    : rc == -1 ? "/dashboard/settings/extensions?error=That+extension+can%27t+be+enabled+-+see+its+problem+below."
                                               : "/dashboard/settings/extensions?error=Could+not+save+the+change+-+database+error.";
+                send_or_error(ctx, build_redirect_response(target, "", epoch), req.method, epoch);
+            }
+
+        } else if (strcmp(req.method, "POST") == 0 &&
+                   match_id_route(decoded_url, "/dashboard/settings/extensions", "/restart", id, sizeof(id))) {
+            int epoch = resolve_epoch(&req);
+            char user_id[USER_ID_HEX_BUF_SIZE];
+            if (require_admin_session(ctx, &req, epoch, user_id)) {
+                const char *target = extensions_restart(id) == 0
+                    ? "/dashboard/settings/extensions"
+                    : "/dashboard/settings/extensions?error=That+extension+can%27t+be+restarted+-+it+is+disabled+or+has+a+problem.";
                 send_or_error(ctx, build_redirect_response(target, "", epoch), req.method, epoch);
             }
 

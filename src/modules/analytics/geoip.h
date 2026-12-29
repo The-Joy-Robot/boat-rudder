@@ -17,7 +17,7 @@
 int geoip_init(const char *mmdb_path);
 
 // Closes the database. Safe to call even if geoip_init() was never called
-// or failed. Call once at shutdown, before mongodb_manager_cleanup().
+// or failed. Call once at shutdown.
 void geoip_cleanup(void);
 
 // Resolves `ip` (IPv4 or IPv6 string) to a country name (e.g. "Chile"),

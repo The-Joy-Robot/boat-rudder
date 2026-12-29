@@ -293,8 +293,8 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
 - `server_start()` returns once the listeners are up (the accept loop runs on its own thread),
   so `main()` then sleeps in a 1 s loop until `running == 0`.
 - Shutdown order: `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
-  `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()` →
-  `mongodb_manager_cleanup()`. See [data-flow.md](data-flow.md#7-shutdown).
+  `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()`.
+  The MongoDB pool ends with the process. See [data-flow.md](data-flow.md#7-shutdown).
 
 ### `web_server/server_listener.c`
 - `server_start()`: `calloc`s the per-IP table (`ddos_max_ips` entries), starts the
@@ -316,9 +316,9 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
     connections are closed without a handshake (see [security.md](security.md#connection-level-defenses)).
 - `ip_table_cleanup_thread()`: every `ddos_cleanup_interval_secs`, lifts expired bans and frees
   entries idle for `ddos_ip_stale_secs`; woken early by `server_stop()` through a condition variable.
-- `server_stop()`: stops and joins the accept thread, waits (≤ 10 s, via `pthread_cond_t`) for
-  active connections before freeing `ssl_ctx` - preventing a use-after-free with in-flight TLS
-  handshakes - then stops the cleanup thread and frees the table.
+- `server_stop()`: stops and joins the accept thread, waits (≤ 3 s, via `pthread_cond_t`) for
+  active TLS connections and stops the cleanup thread. With no connection left it frees `ssl_ctx`
+  and the table; otherwise it frees neither and `main()` ends the process with `_exit()`.
 - For each accepted connection, allocates `thread_args`, optionally wraps the socket in `SSL_new()`, and spawns a detached `pthread` (2 MiB stack).
 
 ### `web_server/connection.c`

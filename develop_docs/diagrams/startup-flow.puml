@@ -100,11 +100,9 @@ end fork
 
 :wap_gateway_stop()\njoin gateway thread, close UDP sockets;
 
-:server_stop()\nclose listeners, join accept thread\n[TLS] wait ≤ 10 s for active connections,\ntls_free_context()\nstop + join cleanup thread, free(ip_table);
+:server_stop()\nclose listeners, join accept thread\n[TLS] wait ≤ 3 s for active connections\nstop + join cleanup thread\nnone left: tls_free_context(), free(ip_table)\nelse: _exit(0);
 
 :geoip_cleanup();
-
-:mongodb_manager_cleanup();
 
 stop
 

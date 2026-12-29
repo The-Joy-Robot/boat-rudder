@@ -160,6 +160,7 @@ set(SOURCES
     src/db/cms_search.c
     src/db/cms_comments.c
     src/utils/mailer.c
+    src/utils/shutdown.c
     src/utils/translator.c
     src/utils/captcha.c
     src/extensions/extensions.c

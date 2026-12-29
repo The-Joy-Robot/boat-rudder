@@ -1,6 +1,7 @@
 #include "mailer.h"
 #include "config_loader.h"
 #include "log.h"
+#include "shutdown.h"
 #include "../db/cms_site_settings.h"
 #include "../db/mongodb_manager.h"
 #include <bson/bson.h>
@@ -18,6 +19,7 @@
 #define MAIL_QUEUE_COLLECTION "mail_queue"
 #define CONNECT_TIMEOUT_SECS  15
 #define SEND_TIMEOUT_SECS     30
+#define STOP_TIMEOUT_SECS     3
 
 // Minutes to wait after the 1st, 2nd... failed attempt; after the last one
 // the message is marked failed.
@@ -339,6 +341,10 @@ void mailer_stop(void) {
     pthread_mutex_lock(&g_wake_lock);
     pthread_cond_signal(&g_wake);
     pthread_mutex_unlock(&g_wake_lock);
-    pthread_join(g_thread, NULL);
+    if (!shutdown_join(g_thread, STOP_TIMEOUT_SECS)) {
+        // A message cut off here is requeued at the next start.
+        LOG_WARN("mailer: still busy (mail server or MongoDB) - not waiting for it");
+        return;
+    }
     curl_global_cleanup();
 }

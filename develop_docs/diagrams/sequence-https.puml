@@ -81,9 +81,9 @@ else accepted
 
     CT -> CT : unregister_connection()
     note right of CT
-      server_stop() waits (≤ 10 s) on conn_cond
-      for active connections before
-      tls_free_context(ssl_ctx)
+      server_stop() waits (≤ 3 s) on conn_cond
+      for active connections;
+      ssl_ctx is freed only if none is left
     end note
     deactivate CT
 end

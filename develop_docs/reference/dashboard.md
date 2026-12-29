@@ -55,8 +55,8 @@ The last two also take ownership of `category_menu_html` (may be `NULL`) and ins
 - `mongodb_manager_get_client()` / `mongodb_manager_get_collection(name)`: per-thread client
   from the pool (mongoc clients are not thread-safe), and a convenience collection handle
   against the configured database.
-- `mongodb_manager_cleanup()`: destroys the pool and calls `mongoc_cleanup()`. Called once from
-  `main()` during shutdown.
+- The pool is never destroyed; it ends with the process
+  ([data-flow.md](data-flow.md#7-shutdown)).
 
 ### `src/db/auth.c`
 - `auth_login_user(email, password)`: looks up `email` in the `users` collection and verifies
@@ -567,7 +567,7 @@ Admin-only, epoch 3. Summary - the reference is [themes.md](themes.md):
 | `/dashboard/settings/browsers` | Browser detection: the ordered rules that pick each browser's epoch and its dashboard access (contains / excludes tokens, the version token, tiers), the fallback epoch, a *Try a User-Agent* box, and test cases that re-run on every edit and show what would change, and a *Stylesheet check* of every theme's public and admin sheet against the rules being edited. *Save* is refused if the saving browser would lose the dashboard; *Restore factory rules* | `browser_detection` |
 | `/dashboard/settings/fonts` | Uploaded font library ([fonts.md](fonts.md)) | `fonts`, `html/assets/fonts/` |
 | `/dashboard/settings/updates` | The installed version; the result of the last check - up to date, why GitHub couldn't be reached, or a newer signed release with *Update to X* (the admin's password again) and the console command as an alternative - and *Check now*; the last run, live while it runs (stages, message, log - `updates.js` polls it across the restart) and its result after; *Roll back to X* (password again) while the running version came from an update that can be undone; every release of `update_repo` newest first, with its badges (*Installed*, *New*, *Pre-release*, *No signed package*) and its notes rendered from Markdown (`utils/markdown_lite.c`). The list is kept in memory and fetched again when over an hour old, under GitHub's 60 requests/hour unauthenticated limit. Installing and rolling back run `boat-rudder-update run-request` as a transient systemd unit, never inside the server ([scripts.md](scripts.md#scriptsboat-rudder-update)); only an install made by `install.sh` offers them | `.boat-rudder/request.json`, `progress.json`, `last-run.log` |
-| `/dashboard/settings/extensions` | Every extension found under `extensions/`: name, version, state (*Disabled*, *Starting*, *Running*, *Failed*, *Can't be used* with the reason) and *Enable* / *Disable* ([extensions.md](extensions.md)) | `extensions`, `extensions/*/extension.conf` |
+| `/dashboard/settings/extensions` | Every extension found under `extensions/`: name, available (installed) version, state (*Disabled*, *Starting*, *Running*, *Stopping*, *Failed*, *Can't be used* with the reason) with the running version, *Open*, *Restart* or *Update to x.y.z*, and *Enable* / *Disable*; follows the state without a reload ([extensions.md](extensions.md)) | `extensions`, `extensions/*/extension.conf` |
 
 Modules: `src/modules/site_settings_admin/`, `src/modules/fonts_admin/`, `src/modules/updates_admin/`, `src/modules/browser_detection_admin/`, `src/modules/extensions_admin/`; templates under
 `html/templates/dashboard/settings/` and `…/fonts/`.

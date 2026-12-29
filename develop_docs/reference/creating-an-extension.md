@@ -31,7 +31,7 @@ Diagrams:
 | [extensions-components.puml](../diagrams/extensions-components.puml) | the pieces and who talks to whom |
 | [sequence-extension-enable.puml](../diagrams/sequence-extension-enable.puml) | install → enable → the program starts → menu entry |
 | [sequence-extension-request.puml](../diagrams/sequence-extension-request.puml) | one request, from the browser to your handler and back |
-| [extension-lifecycle.puml](../diagrams/extension-lifecycle.puml) | Disabled / Starting / Running / Failed / Invalid |
+| [extension-lifecycle.puml](../diagrams/extension-lifecycle.puml) | Disabled / Starting / Running / Stopping / Failed / Invalid |
 
 ---
 
@@ -213,8 +213,8 @@ an id in a URL can be guessed, so "not yours" must behave exactly like "doesn't 
 
 ## 9. Update and remove
 
-- **Update**: `make install DEST=…` again, then **Disable** and **Enable** so the new program is
-  started.
+- **Update**: `make install DEST=…` again, reload the page and press **Update to x.y.z** (**Restart** if
+  `version` did not change) so the new program is started.
 - **Remove**: **Disable**, then delete `extensions/notes/`. Its data stays: drop the `ext_notes_*`
   collections by hand if it should go too.
 

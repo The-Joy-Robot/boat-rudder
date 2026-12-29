@@ -34,8 +34,8 @@ docPage({ link: "docs-extensions", blocks: [
         ["La lista", "Una entrada nav= agrega un enlace en el grupo Extensions del menú del panel"],
     ]),
     shot("guide-extensions",
-        "Settings, Extensions: each installed extension, its state and Enable or Disable.",
-        "Ajustes, Extensiones: cada extensión instalada, su estado y Enable o Disable."),
+        "Settings, Extensions: each installed extension, its available version, the one running, and its buttons.",
+        "Ajustes, Extensiones: cada extensión instalada, su versión disponible, la que se está ejecutando y sus botones."),
 
     h2("The manifest", "El manifiesto"),
     code(
@@ -185,8 +185,8 @@ docPage({ link: "docs-extensions", blocks: [
         "kill %1\n" +
         "make install DEST=/path/to/boat-rudder/extensions/notes"),
     p(
-        "Then press <em>Enable</em> in Settings, Extensions: within a second or two it shows <em>Running</em> and its link appears in the menu. To update, install over it, then Disable and Enable. To remove it, disable it and delete its directory; its collections stay until you drop them.",
-        "Después presiona <em>Enable</em> en Ajustes, Extensiones: en uno o dos segundos aparece <em>Running</em> y su enlace aparece en el menú. Para actualizarla, instala encima y después Disable y Enable. Para quitarla, desactívala y borra su directorio; sus colecciones quedan hasta que las elimines."),
+        "Then press <em>Enable</em> in Settings, Extensions: within a second or two it shows <em>Running</em> and its link appears in the menu. To update, install over it, reload the page and press <em>Update to x.y.z</em> (<em>Restart</em> if the version did not change). To remove it, disable it and delete its directory; its collections stay until you drop them.",
+        "Después presiona <em>Enable</em> en Ajustes, Extensiones: en uno o dos segundos aparece <em>Running</em> y su enlace aparece en el menú. Para actualizarla, instala encima, recarga la página y presiona <em>Update to x.y.z</em> (<em>Restart</em> si la versión no cambió). Para quitarla, desactívala y borra su directorio; sus colecciones quedan hasta que las elimines."),
 
     h2("Rules that keep it safe", "Reglas que la mantienen segura"),
     ul([

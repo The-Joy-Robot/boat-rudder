@@ -42,6 +42,7 @@ typedef struct {
     char   socket_path[sizeof(((struct sockaddr_un *)0)->sun_path)];
     pid_t  pid;
     time_t term_sent;        // SIGTERM sent at, 0 = not stopping
+    int    restart;          // stop the process, then start it again
     time_t next_start;       // backoff after an exit
     int    crashes;
     time_t crash_window;
@@ -80,9 +81,12 @@ static char *trim(char *s) {
 // from the directory, so an invalid extension is still listed.
 static void read_manifest(Extension *ext, const char *dir_name) {
     ExtensionInfo *in = &ext->info;
-    char enabled = (char)in->enabled;
+    int enabled = in->enabled;
+    char running[sizeof(in->running_version)];
+    memcpy(running, in->running_version, sizeof(running));
     memset(in, 0, sizeof(*in));
     in->enabled = enabled;
+    memcpy(in->running_version, running, sizeof(running));
     snprintf(in->name, sizeof(in->name), "%s", dir_name);
     snprintf(ext->dir, sizeof(ext->dir), "%.3000s/%.31s", g_root, dir_name);
     ext->exec_path[0] = '\0';
@@ -151,6 +155,13 @@ static void read_manifest(Extension *ext, const char *dir_name) {
     }
 }
 
+// The same, for one already listed.
+static void reread_manifest(Extension *ext) {
+    char name[sizeof(ext->info.name)];   // read_manifest() clears info
+    snprintf(name, sizeof(name), "%s", ext->info.name);
+    read_manifest(ext, name);
+}
+
 // ---- Processes ----------------------------------------------------------------
 
 // The SIGCHLD handler in main.c reaps every child as it exits, so a process
@@ -215,9 +226,15 @@ static pid_t spawn(Extension *ext) {
     return pid;
 }
 
+static void process_gone(Extension *ext) {
+    ext->pid = 0;
+    ext->term_sent = 0;
+    ext->info.running_version[0] = '\0';
+}
+
 static void request_stop(Extension *ext, time_t now) {
     if (ext->pid <= 0) return;
-    if (!process_alive(ext->pid)) { ext->pid = 0; ext->term_sent = 0; return; }
+    if (!process_alive(ext->pid)) { process_gone(ext); return; }
     if (!ext->term_sent) {
         kill(ext->pid, SIGTERM);
         ext->term_sent = now;
@@ -229,21 +246,37 @@ static void request_stop(Extension *ext, time_t now) {
 // One supervisor tick for one extension, under g_lock.
 static void reconcile(Extension *ext, time_t now) {
     ExtensionInfo *in = &ext->info;
+
+    // Enabled but unusable, as one read while its files were being replaced:
+    // it starts by itself once the manifest is right.
+    if (in->enabled && in->state == EXTENSION_INVALID && !ext->pid && ext->present)
+        reread_manifest(ext);
+
     int wanted = in->enabled && in->state != EXTENSION_INVALID && ext->present;
 
     if (!wanted) {
+        ext->restart = 0;
         request_stop(ext, now);
         if (in->state != EXTENSION_INVALID) {
-            in->state = EXTENSION_DISABLED;
+            in->state = ext->pid ? EXTENSION_STOPPING : EXTENSION_DISABLED;
             in->problem[0] = '\0';
         }
         return;
     }
+
+    // A restart, or enabled again before the old process was gone: that one
+    // finishes first, and its exit is no crash.
+    if (ext->pid && (ext->restart || ext->term_sent)) {
+        request_stop(ext, now);
+        in->state = ext->pid ? EXTENSION_STOPPING : EXTENSION_STARTING;
+        if (ext->pid) return;
+    }
+    ext->restart = 0;
     if (in->state == EXTENSION_FAILED && !ext->pid) return;   // until re-enabled
 
     if (ext->pid && !process_alive(ext->pid)) {
         LOG_WARN("Extension %s exited", in->name);
-        ext->pid = 0;
+        process_gone(ext);
         if (now - ext->crash_window > CRASH_WINDOW_SECONDS) {
             ext->crash_window = now;
             ext->crashes = 0;
@@ -251,7 +284,7 @@ static void reconcile(Extension *ext, time_t now) {
         if (++ext->crashes >= CRASH_LIMIT) {
             in->state = EXTENSION_FAILED;
             snprintf(in->problem, sizeof(in->problem),
-                     "exited %d times within %d s - see the server log; disable and enable it to retry",
+                     "exited %d times within %d s - see the server log; restart it to retry",
                      CRASH_LIMIT, CRASH_WINDOW_SECONDS);
             LOG_ERROR("Extension %s: %s", in->name, in->problem);
             return;
@@ -262,6 +295,10 @@ static void reconcile(Extension *ext, time_t now) {
 
     if (!ext->pid) {
         if (now < ext->next_start) return;
+        // The files may have changed since the last scan: launch, and report,
+        // what is installed now.
+        reread_manifest(ext);
+        if (in->state == EXTENSION_INVALID) return;
         ext->pid = spawn(ext);
         if (ext->pid < 0) {
             ext->pid = 0;
@@ -270,6 +307,7 @@ static void reconcile(Extension *ext, time_t now) {
             return;
         }
         LOG_INFO("Extension %s %s started (pid %d)", in->name, in->version, (int)ext->pid);
+        snprintf(in->running_version, sizeof(in->running_version), "%s", in->version);
         in->state = EXTENSION_STARTING;
         in->problem[0] = '\0';
         return;
@@ -325,16 +363,14 @@ static void scan_locked(void) {
             ext = &g_ext[g_count++];
             memset(ext, 0, sizeof(*ext));
         }
-        // A running extension keeps its state; the manifest is re-read for
-        // the next start and for the admin page.
+        // The supervisor owns the state; the manifest is re-read for the next
+        // start and for the admin page. One that was invalid gets its state
+        // from the next tick.
         ExtensionState was = ext->info.state;
         char problem[sizeof(ext->info.problem)];
         snprintf(problem, sizeof(problem), "%s", ext->info.problem);
         read_manifest(ext, de->d_name);
-        if (ext->info.state != EXTENSION_INVALID && ext->pid) {
-            ext->info.state = was;
-            snprintf(ext->info.problem, sizeof(ext->info.problem), "%s", problem);
-        } else if (ext->info.state != EXTENSION_INVALID && was == EXTENSION_FAILED) {
+        if (ext->info.state != EXTENSION_INVALID && was != EXTENSION_INVALID) {
             ext->info.state = was;
             snprintf(ext->info.problem, sizeof(ext->info.problem), "%s", problem);
         }
@@ -436,6 +472,34 @@ int extensions_get(const char *name, ExtensionInfo *out) {
     return found;
 }
 
+// Under g_lock. Forgets earlier failures, so the next tick may launch it.
+static void fresh_start(Extension *ext) {
+    ext->crashes = 0;
+    ext->next_start = 0;
+    if (ext->info.state == EXTENSION_FAILED) {
+        ext->info.state = EXTENSION_STARTING;
+        ext->info.problem[0] = '\0';
+    }
+}
+
+int extensions_restart(const char *name) {
+    pthread_mutex_lock(&g_lock);
+    scan_locked();
+    Extension *ext = find(name);
+    int ok = ext && ext->present && ext->info.enabled && ext->info.state != EXTENSION_INVALID;
+    if (ok) {
+        fresh_start(ext);
+        if (ext->pid) {
+            ext->restart = 1;
+            ext->info.state = EXTENSION_STOPPING;
+        }
+    }
+    pthread_mutex_unlock(&g_lock);
+    if (!ok) return -1;
+    LOG_INFO("Extension %s: restart requested", name);
+    return 0;
+}
+
 int extensions_set_enabled(const char *name, int enabled) {
     pthread_mutex_lock(&g_lock);
     Extension *ext = find(name);
@@ -448,15 +512,13 @@ int extensions_set_enabled(const char *name, int enabled) {
     pthread_mutex_lock(&g_lock);
     ext = find(name);
     if (ext) {
+        int changed = ext->info.enabled != (enabled != 0);
         ext->info.enabled = enabled != 0;
-        if (enabled) {   // a fresh start: forget earlier failures
-            ext->crashes = 0;
-            ext->next_start = 0;
-            if (ext->info.state == EXTENSION_FAILED) {
-                ext->info.state = EXTENSION_DISABLED;
-                ext->info.problem[0] = '\0';
-            }
-        }
+        if (enabled) fresh_start(ext);
+        // What the supervisor's next tick finds, for the page shown before it.
+        if (changed && ext->info.state != EXTENSION_INVALID)
+            ext->info.state = ext->pid ? EXTENSION_STOPPING
+                            : enabled  ? EXTENSION_STARTING : EXTENSION_DISABLED;
     }
     pthread_mutex_unlock(&g_lock);
     LOG_INFO("Extension %s %s", name, enabled ? "enabled" : "disabled");

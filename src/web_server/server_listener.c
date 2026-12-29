@@ -4,6 +4,7 @@
 #include "../utils/config_loader.h"
 #include "../utils/http_utils.h"
 #include "../utils/log.h"
+#include "../utils/shutdown.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <pthread.h>
@@ -19,6 +20,8 @@
 
 static int           server_fd_http  = -1;
 static int           server_fd_https = -1;
+#define DRAIN_TIMEOUT_SECS 3   // for open connections, when the server stops
+
 static SSL_CTX      *ssl_ctx         = NULL;
 static _Atomic int   running         = 1;
 
@@ -458,26 +461,16 @@ void server_stop(void) {
         accept_thread_started = 0;
     }
 
+    // Let the responses under way finish; a request waiting for a database
+    // that is down, or a client that stalls, doesn't hold the shutdown.
+    pthread_mutex_lock(&conn_mutex);
     if (ssl_ctx) {
-        // Wait for active threads to finish using ssl_ctx (bounded by socket timeout = 5 s).
-        // Prevents use-after-free when server_stop() races with in-flight TLS handshakes.
-        struct timespec deadline;
-        clock_gettime(CLOCK_REALTIME, &deadline);
-        deadline.tv_sec += 10;
-
-        pthread_mutex_lock(&conn_mutex);
-        while (active_connections > 0) {
-            if (pthread_cond_timedwait(&conn_cond, &conn_mutex, &deadline) == ETIMEDOUT) {
-                LOG_WARN("server_stop: timeout waiting for %d connection(s) to close",
-                         active_connections);
-                break;
-            }
-        }
-        pthread_mutex_unlock(&conn_mutex);
-
-        tls_free_context(ssl_ctx);
-        ssl_ctx = NULL;
+        struct timespec deadline = shutdown_deadline(DRAIN_TIMEOUT_SECS);
+        while (active_connections > 0 &&
+               pthread_cond_timedwait(&conn_cond, &conn_mutex, &deadline) != ETIMEDOUT) {}
     }
+    int left = active_connections;
+    pthread_mutex_unlock(&conn_mutex);
 
     if (cleanup_thread_started) {
         atomic_store(&cleanup_running, 0);
@@ -488,6 +481,16 @@ void server_stop(void) {
         cleanup_thread_started = 0;
     }
 
+    if (left > 0) {
+        // Their threads still use the TLS library and the IP table: both end
+        // with the process.
+        LOG_WARN("server_stop: not waiting for %d connection(s) still open", left);
+        shutdown_abandon();
+        return;
+    }
+
+    tls_free_context(ssl_ctx);
+    ssl_ctx = NULL;
     free(ip_table);
     ip_table = NULL;
 }
