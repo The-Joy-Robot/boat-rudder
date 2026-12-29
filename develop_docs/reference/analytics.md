@@ -204,4 +204,4 @@ the donut always ships its legend with visible values.
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

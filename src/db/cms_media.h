@@ -7,6 +7,7 @@
 
 #define MEDIA_LIST_LIMIT 200
 #define MEDIA_PAGE_SIZE   36
+#define MEDIA_SEARCH_WORDS 8   // words of a search that count
 
 typedef struct {
     char id[25];
@@ -34,7 +35,8 @@ typedef struct {
 
 // Directories ---
 
-// Every directory, or only `author_id`'s (24 hex) when non-NULL.
+// Every directory, or only `author_id`'s (24 hex) when non-NULL, the last
+// one created first.
 void cms_get_media_directories(const char *author_id, CmsMediaDirectory **out, size_t *out_count);
 void cms_media_directories_free(CmsMediaDirectory *items, size_t count);
 
@@ -63,6 +65,17 @@ int64_t cms_count_media_in_directory(const char *dir_id_hex);
 void cms_get_media_items(const char *dir_id, const char *author_id, int skip, int limit,
                          CmsMediaItem **out, size_t *out_count);
 void cms_media_items_free(CmsMediaItem *items, size_t count);
+
+// The items whose name, or whose directory's, contains every word of `query`
+// (any case, any order), newest first; `author_id` as above. A query with no
+// words finds nothing.
+void cms_search_media_items(const char *query, const char *author_id, int skip, int limit,
+                            CmsMediaItem **out, size_t *out_count);
+
+// The item an entry's stored picture address is
+// ("/content/posts/<username>/<directory>/<name>", with no size suffix);
+// `author_id` as above. False when no such item is in the library.
+bool cms_get_media_item_by_url(const char *url, const char *author_id, CmsMediaItem *out);
 
 // Same shape as one row of cms_get_media_items(), for a single _id - the
 // author username and directory name/parent a caller needs to find the

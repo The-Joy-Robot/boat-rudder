@@ -134,7 +134,7 @@ Enforced in `src/web_server/server_listener.c` (accept loop) and
 | Key | Type | Default | Description |
 |---|---|---|---|
 | `ddos_max_connections` | int | `200` | Global cap on simultaneously open connections (HTTP + HTTPS). Connections over the cap are rejected at `accept()`: HTTP gets a best-effort `429`, HTTPS a plain close. |
-| `ddos_rate_window_secs` | int | `5` | Per-IP rate window. Connections from one IP closer together than this count toward `ddos_rate_limit`; a longer gap resets the count. A blocked IP stays blocked for **2 ×** this window. |
+| `ddos_rate_window_secs` | int | `5` | Per-IP rate window. It starts at an IP's first connection; those that follow within this time count toward `ddos_rate_limit`, and the next one after it starts a new count. A blocked IP stays blocked for **2 ×** this window. |
 | `ddos_rate_limit` | int | `500` | Connections per IP within the window before that IP is temporarily blocked. |
 | `ddos_max_ips` | int | `1024` | Size of the per-IP tracking table (`calloc`'d once in `server_start()`). When full, the least-recently-seen entry is evicted (LRU). |
 | `ddos_cleanup_interval_secs` | int | `60` | How often the cleanup thread scans the IP table. |
@@ -222,4 +222,4 @@ special network privileges for this.
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

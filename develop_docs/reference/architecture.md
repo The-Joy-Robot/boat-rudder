@@ -175,6 +175,7 @@ boat-rudder/
 │       ├── entry_section.c/h            # The dated sections: blog (/blog) and news (/news)
 │       ├── related_ids.c/h              # extra_data id lists of related-posts / entry-index
 │       ├── text_excerpt.c/h             # Byte-bounded excerpt of a summary (WML, featured news)
+│       ├── html_safe.c/h                # Text, addresses and rich text of writers, made safe for a page
 │       ├── terminal_session.c/h         # terminal block: prompts, commands, output, token colors
 │       ├── translator.c/h               # Azure AI Translator for the entry editor
 │       ├── background_remover.c/h       # rembg / remove.bg for the image editor
@@ -411,7 +412,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
 - **Analytics**: `analytics_track_visit()` is called for every request before dispatch; it
   filters itself (GET only, no bots, no static assets, nothing under `/dashboard`) - see
   [analytics.md](analytics.md).
-- `get_query_param(params, count, key)`: looks up a parsed query parameter by name (used by `/gallery/<id>?img=N`, `/dashboard/api/media/contents?directory=&start=&end=`, `/dashboard/analytics?period=…`, …).
+- `get_query_param(params, count, key)`: looks up a parsed query parameter by name (used by `/gallery/<id>?img=N`, `/dashboard/api/media/contents?directory=&start=&end=&q=`, `/dashboard/analytics?period=…`, …).
 - The complete route table, with guards and handlers, is in [routes.md](routes.md). Summary of
   `GET`/`HEAD`:
   - `/` → dynamic, epoch-aware home page (see [rendering.md](rendering.md)).
@@ -419,6 +420,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
   - `/dashboard` → requires a valid session cookie, otherwise redirects to `/login`.
   - `/dashboard/media` → media admin page (session required). See [media-admin.md](media-admin.md).
   - `/dashboard/api/media/contents` → paginated media grid (HTML fragment, session required).
+  - `/dashboard/api/media/item` → one photo card, by its stored address (session required).
   - `/dashboard/api/media/modal` → media picker modal (HTML, session required).
   - `/gallery/<id>` → public gallery page per epoch; epoch 3: thumbnail grid with lightbox; epochs 1-2: paginated viewer (main image + prev/next + thumbnail strip); epochs -1/0: a QR code encoding this same page's public URL, since neither a WAP phone nor a text-only browser can show the photos regardless of layout - see [rendering.md](rendering.md).
   - `/blog` → blog list page via `blog_list()` + `buildBlogListWebSiteAtUrl(epoch, title, content, "/blog", category_menu)`.
@@ -674,4 +676,4 @@ The complete description, including known gaps, is [security.md](security.md). I
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

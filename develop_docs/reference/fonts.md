@@ -76,4 +76,4 @@ Uploaded fonts are served publicly. Only upload fonts whose license allows web e
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

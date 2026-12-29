@@ -472,6 +472,25 @@
 
   /* ---- Block preview rendering ---- */
 
+  // Raw HTML is drawn in a frame that runs no script: it can be another
+  // writer's, and this page can do whatever its reader can.
+  function renderRawPreview(preview, html) {
+    var frame = document.createElement('iframe');
+    frame.className = 'boat-rudder-entry-editor-preview__generic';
+    frame.title = 'Preview of the HTML';
+    frame.setAttribute('sandbox', 'allow-same-origin');
+    frame.tabIndex = -1;
+    preview.innerHTML = '';
+    preview.appendChild(frame);
+    var style = getComputedStyle(preview);
+    frame.addEventListener('load', function () {
+      var doc = frame.contentDocument;
+      if (doc) frame.style.height = Math.min(doc.documentElement.scrollHeight, 300) + 'px';
+    });
+    frame.srcdoc = '<!DOCTYPE html><style>body{margin:0;color:' + style.color + ';font:' +
+      style.font.replace(/["<]/g, '') + '}</style>' + html;
+  }
+
   // Block types whose public rendering is made server-side (code-text's
   // highlighting, terminal's prompts, gallery's thumbnails/tiles, table's rows, image's size/align
   // classes, paragraph's style variant) get previewed with that exact
@@ -635,7 +654,7 @@
       }
     } else if (type === 'generic') {
       if (text) {
-        preview.innerHTML = '<div class="boat-rudder-entry-editor-preview__generic">' + text.substring(0, 300) + '</div>';
+        renderRawPreview(preview, text);
       } else {
         preview.innerHTML = '<span class="boat-rudder-empty">Empty HTML block</span>';
       }
@@ -1433,6 +1452,18 @@
     ['&#9998;', 'Byline', 'byline', '', 'author date'],
     ['&#9965;', 'HTML', 'generic', '', 'generic raw embed html']
   ];
+  // Only an Administrador writes raw HTML: the server refuses it to others.
+  var NO_RAW_HTML = root.hasAttribute('data-no-raw-html');
+  if (NO_RAW_HTML) {
+    SLASH_ITEMS = SLASH_ITEMS.filter(function (it) { return it[2] !== 'generic'; });
+    document.querySelectorAll('[onclick="insertNewComponent(\'generic\')"]').forEach(function (b) { b.remove(); });
+    document.querySelectorAll('.boat-rudder-entry-editor-block[data-type="generic"]').forEach(function (block) {
+      block.querySelectorAll('textarea').forEach(function (ta) {
+        ta.readOnly = true;
+        ta.title = 'Only an Administrador can change this block';
+      });
+    });
+  }
   var slash = null;   // { block, field, menu, items, index }
 
   function closeSlashMenu() {
@@ -2474,6 +2505,7 @@
     var url = hidden ? hidden.value : '';
     if (!url) { preview.innerHTML = ''; return; }
     var embed = youtubeToEmbed(url);
+    if (!/^(https?:)?\/\//i.test(embed)) { preview.innerHTML = ''; return; }
     preview.innerHTML = '<iframe width="100%%" height="180" src="' + escapeHtml(embed) + '" frameborder="0" allowfullscreen></iframe>';
   }
 
@@ -2760,6 +2792,37 @@
     reset.textContent = 'Use the ' + langName(IMAGE_DEFAULT_LANG) + ' image';
   }
 
+  // A picture replaced from the image editor keeps its address, and this page
+  // would go on drawing the one it already has: from then on, every <img> of
+  // it carries the time of the edit.
+  var replacedImages = {};
+
+  function freshenReplacedImage(img) {
+    var src = img.getAttribute('src') || '';
+    var m = /^(.*)_(?:full|half|small|medium|micro)\.[A-Za-z0-9]+(?:\?v=\d+)?$/.exec(src);
+    var at = m && replacedImages[m[1]];
+    if (!at) return;
+    var fresh = src.replace(/\?v=\d+$/, '') + '?v=' + at;
+    if (fresh !== src) img.setAttribute('src', fresh);
+  }
+
+  document.addEventListener('boat-rudder-media-replaced', function (e) {
+    replacedImages[e.detail.url.replace(/\.[A-Za-z0-9]+$/, '')] = Date.now();
+    document.querySelectorAll('.boat-rudder-entry-editor img').forEach(freshenReplacedImage);
+  });
+
+  // The blocks' previews and tiles are redrawn on every change to them.
+  new MutationObserver(function (changes) {
+    if (!Object.keys(replacedImages).length) return;
+    changes.forEach(function (change) {
+      change.addedNodes.forEach(function (node) {
+        if (node.nodeType !== 1) return;
+        if (node.tagName === 'IMG') freshenReplacedImage(node);
+        else node.querySelectorAll('img').forEach(freshenReplacedImage);
+      });
+    });
+  }).observe(root, { childList: true, subtree: true });
+
   // Opening a block hides its preview and shows the body, so the body needs its
   // own picture: otherwise editing an image would show only the path textareas.
   window.renderImagePreview = function (block) {
@@ -2776,6 +2839,7 @@
     var img = document.createElement('img');
     // Paths are stored bare; only the generated variants exist on disk.
     img.src = url.replace(/(\.jpg|\.jpeg|\.gif|\.png)$/i, '_small$1');
+    freshenReplacedImage(img);
     img.className = 'boat-rudder-entry-editor__image-thumb';
     img.alt = '';
 
@@ -2856,6 +2920,7 @@
       item.className = 'boat-rudder-entry-editor-gallery__item';
       item.draggable = true;
       item.dataset.url = url;
+      item.title = 'Click to change or edit this photo, drag to move it';
       item.innerHTML =
         '<img class="boat-rudder-entry-editor-gallery__thumb" alt="" src="' +
           escapeHtml(url.replace(/(\.jpg|\.jpeg|\.gif|\.png)$/i, '_small$1')) + '">' +
@@ -2889,7 +2954,14 @@
   function initGalleryTiles(container) {
     container.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-gallery-action]');
-      if (!btn || !container.contains(btn) || btn.disabled) return;
+      if (!btn) {
+        var photo = e.target.closest('.boat-rudder-entry-editor-gallery__item');
+        if (!photo || e.target.closest('.boat-rudder-entry-editor-gallery__actions')) return;
+        e.stopPropagation();
+        openGalleryForBlock(photo, photo.dataset.url);
+        return;
+      }
+      if (!container.contains(btn) || btn.disabled) return;
       e.stopPropagation();
       var action = btn.dataset.galleryAction;
       if (action === 'add') { openGalleryForBlock(btn); return; }
@@ -2948,14 +3020,16 @@
     setContentChanged();
   }
 
-  window.openGalleryForBlock = function (btn) {
+  // url: the photo that was clicked, to change that one; omitted, to add more.
+  window.openGalleryForBlock = function (btn, url) {
     var block = btn.closest('.boat-rudder-entry-editor-block');
     if (!block) return;
     window._galleryTargetBlock = block;
+    window._galleryTargetUrl = url || '';
     window.contentEditorGalleryType = 'gallery-block';
     window.contentEditorGalleryId = block.dataset.blockId;
     window.galleryElementsToUpdate = [];
-    loadMediaModal();
+    loadMediaModal(url && function () { showMediaItem(url); });
   };
 
   /* ---- Gallery modal ---- */
@@ -2981,17 +3055,26 @@
       .catch(function (err) { console.error(err); });
   }
 
-  window.openImageGallery = function (btn) {
+  // The picture of an open image block: the library with it selected, to edit
+  // it or to choose another.
+  window.openBlockImage = function (el) {
+    var block = el.closest('.boat-rudder-entry-editor-block');
+    openImageGallery(el, block ? imageUrlFor(block, currentLang) : '');
+  };
+
+  window.openImageGallery = function (btn, url) {
     var block = btn.closest('.boat-rudder-entry-editor-block');
     if (!block) return;
     window._galleryTargetBlock = block;
+    window._galleryTargetUrl = '';
     window.contentEditorGalleryType = 'image-block';
     window.contentEditorGalleryId = block.dataset.blockId;
     window.galleryElementsToUpdate = [];
-    loadMediaModal();
+    loadMediaModal(url && function () { showMediaItem(url); });
   };
 
   window.openGallery = function (elements, id, type) {
+    window._galleryTargetUrl = '';
     window.galleryElementsToUpdate = elements;
     window.contentEditorGalleryType = type;
     window.contentEditorGalleryId = id;
@@ -3006,7 +3089,7 @@
     var url = input.value.trim();
     if (url) {
       var thumb = url.replace(/(\.jpg|\.jpeg|\.gif|\.png)$/i, '_small$1');
-      preview.innerHTML = '<img src="' + thumb + '" alt="Cover">';
+      preview.innerHTML = '<img src="' + escapeHtml(thumb) + '" alt="Cover">';
     } else {
       preview.innerHTML = '<span class="boat-rudder-entry-editor-img-preview__placeholder">No image</span>';
     }

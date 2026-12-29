@@ -11,6 +11,7 @@
 #include "../../utils/read_file.h"
 #include "../../utils/request_lang.h"
 #include "../../utils/request_theme.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/request_user.h"
 #include "../../utils/template_utils.h"
 #include "../../utils/theme_catalog.h"
@@ -224,7 +225,9 @@ static char *user_link(int epoch, const char *subpath_fmt) {
     free(path);
     if (!tpl) return strdup("");
 
-    char *result = render_template(tpl, name);
+    char *safe = html_safe_text(name, epoch);
+    char *result = safe ? render_template(tpl, safe) : NULL;
+    free(safe);
     free(tpl);
     return result ? result : strdup("");
 }

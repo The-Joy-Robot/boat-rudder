@@ -9,6 +9,7 @@
 #include "../db/auth.h"
 #include "../db/cms_categories.h"
 #include "../db/cms_category_ranking.h"
+#include "../utils/html_safe.h"
 #include "../utils/entry_section.h"
 #include "../db/cms_entries.h"
 #include "../db/cms_entries_admin.h"
@@ -791,8 +792,11 @@ static void qr_back_label(const char *back, const char *lang, char *out, size_t 
     slug[strcspn(slug, "?#")] = '\0';
 
     CmsEntry entry;
-    if (cms_get_entry_by_link(slug, lang, 0, &entry) && entry.header_title && entry.header_title[0])
-        snprintf(out, out_size, "Back to %s", entry.header_title);
+    if (cms_get_entry_by_link(slug, lang, 0, &entry) && entry.header_title && entry.header_title[0]) {
+        char *title = html_safe_text(entry.header_title, EPOCH_MODERN);
+        if (title) snprintf(out, out_size, "Back to %s", title);
+        free(title);
+    }
     cms_entry_free(&entry);
 }
 
@@ -1407,6 +1411,26 @@ static int can_edit_entry(const char *role, const char *user_id, const CmsEntryE
     return strcmp(role, "author") == 0 &&
            strcmp(entry->type, "blog") == 0 &&
            strcmp(entry->created_by, user_id) == 0;
+}
+
+// A Generic HTML block is an Administrador's to write. One that an Autor's
+// entry already has stays as stored, whatever `block` brings, so saving the
+// entry around it works; 0 if the entry has no such block.
+static int keep_raw_html(CmsContentBlockEdit *block, const CmsEntryEdit *entry, size_t lang_count) {
+    if (strcmp(block->type, "generic") != 0) return 1;
+
+    for (size_t i = 0; i < entry->content_count; i++) {
+        const CmsContentBlockEdit *stored = &entry->content[i];
+        if (!block->id[0] || strcmp(stored->id, block->id) != 0 || strcmp(stored->type, "generic") != 0) continue;
+        for (size_t j = 0; j < lang_count; j++) {
+            free(block->text_values[j]);
+            block->text_values[j] = strdup(stored->text_values[j]);
+        }
+        free(block->extra_data);
+        block->extra_data = strdup(stored->extra_data ? stored->extra_data : "");
+        return 1;
+    }
+    return 0;
 }
 
 // Matches `decoded_url` against "<prefix>/<id><suffix>", where <id> is a
@@ -3412,8 +3436,16 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
 
                         CmsMediaItem *items = NULL;
                         size_t item_count = 0;
-                        cms_get_media_items(dir_id[0] ? dir_id : NULL, media_scope(role, user_id), skip, limit,
-                                            &items, &item_count);
+                        // ?q=: a search, over every directory this account sees.
+                        const char *raw_q = get_query_param(params, param_count, "q");
+                        char query[SEARCH_QUERY_MAX * 3 + 1] = "";
+                        if (strlen(raw_q) < sizeof(query)) url_decode(query, raw_q);
+                        if (raw_q[0])
+                            cms_search_media_items(query, media_scope(role, user_id), skip, limit,
+                                                   &items, &item_count);
+                        else
+                            cms_get_media_items(dir_id[0] ? dir_id : NULL, media_scope(role, user_id), skip, limit,
+                                                &items, &item_count);
 
                         char *html = media_admin_render_items(items, item_count, epoch);
                         char *response = build_json_response(html ? html : "");
@@ -3423,6 +3455,31 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         connection_close(ctx);
 
                         cms_media_items_free(items, item_count);
+                    }
+                }
+
+            } else if (strcmp(decoded_url, "/dashboard/api/media/item") == 0) {
+                // The photo card of the picture at ?url=, as an entry stores it.
+                int epoch = resolve_epoch(&req);
+
+                if (!dashboard_allowed(&req, epoch)) {
+                    send_simple(ctx, "403 Forbidden", "Forbidden");
+                } else {
+                    char user_id[USER_ID_HEX_BUF_SIZE];
+                    char role[USER_ROLE_BUF_SIZE];
+                    if (require_dashboard_session_role(ctx, &req, epoch, user_id, role, sizeof(role))) {
+                        const char *raw_url = get_query_param(params, param_count, "url");
+                        char url[1024] = "";
+                        if (strlen(raw_url) < sizeof(url)) url_decode(url, raw_url);
+                        CmsMediaItem item;
+                        if (!cms_get_media_item_by_url(url, media_scope(role, user_id), &item)) {
+                            send_simple(ctx, "404 Not Found", "This image is not in your library");
+                        } else {
+                            char *html = media_admin_render_items(&item, 1, epoch);
+                            char *response = html ? build_json_response(html) : NULL;
+                            free(html);
+                            send_or_error(ctx, response, req.method, epoch);
+                        }
                     }
                 }
 
@@ -3952,12 +4009,23 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                     bool has_backlink = cms_get_entry_backlink(gallery.entry_id, content_lang,
                                                                 back_url, sizeof(back_url),
                                                                 back_title, sizeof(back_title));
-                    const char *back_href = has_backlink ? back_url : "javascript:history.back()";
-                    char back_label[300];
-                    if (has_backlink && back_title[0])
-                        snprintf(back_label, sizeof(back_label), "Back to %s", back_title);
+                    char *safe_url   = html_safe_url(back_url, epoch);
+                    char *safe_title = html_safe_text(back_title, epoch);
+                    if (safe_url) snprintf(back_url, sizeof(back_url), "%s", safe_url);
+                    const char *back_href = has_backlink && safe_url ? back_url : "javascript:history.back()";
+                    char back_label[1600]; // back_title, every byte of it escaped
+                    if (has_backlink && safe_title && safe_title[0])
+                        snprintf(back_label, sizeof(back_label), "Back to %s", safe_title);
                     else
                         snprintf(back_label, sizeof(back_label), "Back");
+                    free(safe_url);
+                    free(safe_title);
+                    for (size_t i = 0; i < gallery.url_count; i++) {
+                        char *safe = html_safe_url(gallery.urls[i], epoch);
+                        if (!safe) continue;
+                        free(gallery.urls[i]);
+                        gallery.urls[i] = safe;
+                    }
 
                     if (epoch >= 3) {
                         char *item_tpl_path = generate_url_theme("elements/gallery/gallery-page-item_epoch%d.html", epoch);
@@ -4982,6 +5050,7 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         if (block_count > 200) block_count = 200;
 
                         CmsContentBlockEdit *blocks = calloc((size_t)block_count, sizeof(CmsContentBlockEdit));
+                        bool raw_html_ok = true;
                         for (int i = 0; i < block_count; i++) {
                             char field[48], value[8192];
 
@@ -5015,9 +5084,13 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                                 parse_urlencoded_field(req.body, req.body_length, field, value, sizeof(value));
                                 blocks[i].text_values[j] = strdup(value);
                             }
+                            if (strcmp(role, "author") == 0 && !keep_raw_html(&blocks[i], &entry, lang_count))
+                                raw_html_ok = false;
                         }
 
-                        if (cms_update_entry_content(id, langs, lang_count, blocks, (size_t)block_count) == 0) {
+                        if (!raw_html_ok) {
+                            response = build_json_response_status("{\"ok\":false,\"error\":\"only an Administrador can add Generic HTML blocks\"}", "403 Forbidden");
+                        } else if (cms_update_entry_content(id, langs, lang_count, blocks, (size_t)block_count) == 0) {
                             for (int gi = 0; gi < block_count; gi++) {
                                 if (blocks[gi].type && strcmp(blocks[gi].type, "gallery") == 0 &&
                                     blocks[gi].text_values && blocks[gi].text_values[0] &&
@@ -5128,7 +5201,9 @@ void http_route(read_func_t read_func, void *ctx, const char *root_directory) {
                         int order = atoi(order_str);
 
                         char new_block_id[32];
-                        if (cms_add_entry_content_block(id, type, order, new_block_id, sizeof(new_block_id)) == 0) {
+                        if (strcmp(role, "author") == 0 && strcmp(type, "generic") == 0) {
+                            response = build_json_response_status("{\"ok\":false,\"error\":\"only an Administrador can add Generic HTML blocks\"}", "403 Forbidden");
+                        } else if (cms_add_entry_content_block(id, type, order, new_block_id, sizeof(new_block_id)) == 0) {
                             CmsContentBlockEdit block = {0};
                             block.id = new_block_id;
                             block.type = type;

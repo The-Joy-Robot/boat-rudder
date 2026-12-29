@@ -2,6 +2,7 @@
 #include "entry_editor_blocks.h"
 #include "../../utils/generate_url_theme.h"
 #include "../../utils/entry_section.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/http_utils.h"
 #include "../../utils/read_file.h"
 #include "../../utils/request_theme.h"
@@ -58,7 +59,9 @@ static char *render_meta_sidebar(const CmsEntryEdit *entry, const CmsCategoryIte
             free(option);
         }
         const char *enabled_checked = entry->enabled ? " checked" : "";
-        result = types ? render_template(tpl, entry->link, types, options, enabled_checked) : NULL;
+        char *link = html_safe_field(entry->link);
+        result = types && link ? render_template(tpl, link, types, options, enabled_checked) : NULL;
+        free(link);
         free(types);
     }
 
@@ -157,8 +160,12 @@ static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageI
             html_encode(encoded, entry->header_edition_values[i], sizeof(encoded));
             edition = render_template(edition_tpl, encoded);
         }
-        char *panel = render_template(panel_tpl, langs[i].code, entry->header_title_values[i],
-                                       entry->header_summary_values[i], edition ? edition : "");
+        char *title   = html_safe_field(entry->header_title_values[i]);
+        char *summary = html_safe_field(entry->header_summary_values[i]);
+        char *panel = title && summary
+            ? render_template(panel_tpl, langs[i].code, title, summary, edition ? edition : "") : NULL;
+        free(title);
+        free(summary);
         panels = panel ? str_append(panels, panel) : NULL;
         free(panel);
         free(edition);
@@ -172,10 +179,12 @@ static char *render_header_sidebar(const CmsEntryEdit *entry, const CmsLanguageI
         : entry->comments_closed
             ? "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" checked onchange=\"setContentChanged()\"> Close comments</label>"
             : "<label class=\"boat-rudder-entry-editor__meta-check\"><input name=\"comments_closed\" type=\"checkbox\" onchange=\"setContentChanged()\"> Close comments</label>";
-    char *result = panels && author_html
-        ? render_template(tpl, entry->header_image_url, entry->header_date, author_html,
+    char *image_url = html_safe_field(entry->header_image_url);
+    char *result = panels && author_html && image_url
+        ? render_template(tpl, image_url, entry->header_date, author_html,
                            hide_author, closed, panels)
         : NULL;
+    free(image_url);
 
     free(author_html);
     free(panels);
@@ -265,6 +274,8 @@ char *entry_editor_page(int epoch, const CmsEntryEdit *entry,
     char *translate_attrs = build_translate_attrs(translate);
     char *theme_attrs  = build_theme_attrs();
     if (translate_attrs && theme_attrs) translate_attrs = str_append(translate_attrs, theme_attrs);
+    // The Generic HTML block is an Administrador's (who also gets `users`).
+    if (translate_attrs && !users) translate_attrs = str_append(translate_attrs, " data-no-raw-html");
     char *lang_tabs    = render_lang_tab_buttons(langs, lang_count, epoch);
     char *meta_html    = render_meta_sidebar(entry, categories, category_count, epoch);
     char *header_html  = render_header_sidebar(entry, langs, lang_count, users, user_count, epoch);

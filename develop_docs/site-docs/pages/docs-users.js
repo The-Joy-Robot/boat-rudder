@@ -33,14 +33,14 @@ docPage({ link: "docs-users", blocks: [
     table([
         ["Role", "For", "Can"],
         ["Administrator", "Whoever runs the site", "Everything"],
-        ["Author", "Writers", "Their own blog posts, their own media folders, adding categories, comments on their posts"],
+        ["Author", "Writers", "Their own blog posts, their own media folders, adding categories, comments on their posts. No Generic HTML blocks"],
         ["Viewer (read-only)", "A public demo account", "See every screen an Administrator sees; change nothing"],
         ["Moderator (blog comments only)", "Community helpers", "Approve and reject comments"],
         ["Commenter (can't sign in)", "Readers who commented", "Nothing in the dashboard"],
     ], [
         ["Rol", "Para", "Puede"],
         ["Administrator", "Quien administra el sitio", "Todo"],
-        ["Author", "Redactores", "Sus propios posts, sus carpetas de medios, agregar categorías y los comentarios de sus posts"],
+        ["Author", "Redactores", "Sus propios posts, sus carpetas de medios, agregar categorías y los comentarios de sus posts. Sin bloques Generic HTML"],
         ["Viewer (read-only)", "Una cuenta de demostración pública", "Ver todas las pantallas que ve un Administrador, sin cambiar nada"],
         ["Moderator (blog comments only)", "Colaboradores de la comunidad", "Aprobar y rechazar comentarios"],
         ["Commenter (can't sign in)", "Lectores que comentaron", "Nada en el panel"],
@@ -48,11 +48,11 @@ docPage({ link: "docs-users", blocks: [
     ul([
         "Commenters: are created by the comment form, with no password. To make one part of the team, open them in the Commenters tab, choose another role and give them a password.",
         "Protection: you cannot delete your own account, nor delete or demote the last Administrator.",
-        "Entries of a deleted user: stay on the site.",
+        "Entries of a deleted user: stay on the site. An Administrator can give them another author in the entry editor's settings.",
     ], [
         "Comentaristas: los crea el formulario de comentarios, sin contraseña. Para sumar uno al equipo, ábrelo en la pestaña Commenters, elige otro rol y asígnale una contraseña.",
         "Protección: no puedes borrar tu propia cuenta, ni borrar o quitarle el rol al último Administrador.",
-        "Entradas de un usuario borrado: siguen en el sitio.",
+        "Entradas de un usuario borrado: siguen en el sitio. Un Administrador puede asignarles otro autor en los ajustes del editor de entradas.",
     ]),
     note(
         "Give each person the smallest role that lets them do their work. A Viewer account is safe to share publicly: every change it tries is refused.",

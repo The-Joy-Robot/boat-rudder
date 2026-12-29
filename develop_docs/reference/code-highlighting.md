@@ -109,4 +109,4 @@ epoch 3 output a reader gets ([entry-editor.md](entry-editor.md#block-preview)).
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

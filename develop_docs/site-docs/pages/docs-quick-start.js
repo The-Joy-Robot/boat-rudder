@@ -34,7 +34,7 @@ docPage({ link: "docs-quick-start", blocks: [
         "<code>rundebug@local</code> runs with <code>configs/local.conf</code>. The first build takes a minute; after that only the files you touch are recompiled. When the log says <em>HTTP listening on 0.0.0.0:8080</em>, open <code>http://localhost:8080/</code>.",
         "<code>rundebug@local</code> ejecuta con <code>configs/local.conf</code>. La primera compilación tarda un minuto; después solo se recompilan los archivos que tocas. Cuando el log dice <em>HTTP listening on 0.0.0.0:8080</em>, abre <code>http://localhost:8080/</code>."),
     code(
-        "INFO:  Boat Rudder 0.0.9 starting\n" +
+        "INFO:  Boat Rudder 1.0.0 starting\n" +
         "INFO:  Config         : ./configs/local.conf\n" +
         "INFO:  HTTP port      : 8080\n" +
         "INFO:  MongoDB client pool initialized (db=my_site)\n" +

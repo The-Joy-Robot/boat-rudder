@@ -53,7 +53,8 @@ void unregister_connection(void) {
 typedef struct {
     unsigned char ip[16];
     int       used;
-    time_t    last_conn;
+    time_t    window_start;   // first connection counted in `count`
+    time_t    last_conn;      // for the LRU eviction and the cleanup
     time_t    last_rejected;
     int       count;
     int       blocked;
@@ -66,6 +67,14 @@ typedef struct {
 static ip_entry_t     *ip_table = NULL;
 static pthread_mutex_t ip_table_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+// Seconds of a clock that never jumps, unlike time(): setting the system's
+// clock back would otherwise keep a window or a block open for that long.
+static time_t limiter_now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec;
+}
+
 static void ipv4_key(struct in_addr addr, unsigned char key[16]) {
     memset(key, 0, 10);
     key[10] = 0xFF;
@@ -73,8 +82,11 @@ static void ipv4_key(struct in_addr addr, unsigned char key[16]) {
     memcpy(key + 12, &addr.s_addr, 4);
 }
 
+// Counts one connection. The window starts at the first connection counted and
+// ends ddos_rate_window_secs later however many follow, so somebody who keeps
+// browsing is never added up over more than one window.
 static int too_many_connections(const unsigned char key[16], const char *ip_text) {
-    time_t now = time(NULL);
+    time_t now = limiter_now();
 
     pthread_mutex_lock(&ip_table_mutex);
 
@@ -92,9 +104,9 @@ static int too_many_connections(const unsigned char key[16], const char *ip_text
             }
         }
 
-        if ((now - e->last_conn) < ddos_rate_window_secs) {
+        e->last_conn = now;
+        if ((now - e->window_start) < ddos_rate_window_secs) {
             e->count++;
-            e->last_conn = now;
             if (e->count > ddos_rate_limit) {
                 e->blocked      = 1;
                 e->last_rejected = now;
@@ -106,13 +118,13 @@ static int too_many_connections(const unsigned char key[16], const char *ip_text
             return 0;
         }
 
-        e->count     = 1;
-        e->last_conn = now;
+        e->count        = 1;
+        e->window_start = now;
         pthread_mutex_unlock(&ip_table_mutex);
         return 0;
     }
 
-    ip_entry_t fresh = { .used = 1, .count = 1, .last_conn = now };
+    ip_entry_t fresh = { .used = 1, .count = 1, .window_start = now, .last_conn = now };
     memcpy(fresh.ip, key, 16);
 
     // New IP - find an empty slot first
@@ -190,7 +202,7 @@ static void *ip_table_cleanup_thread(void *arg) {
 
         if (!atomic_load(&cleanup_running)) break;
 
-        time_t now = time(NULL);
+        time_t now = limiter_now();
         int    freed = 0;
 
         pthread_mutex_lock(&ip_table_mutex);

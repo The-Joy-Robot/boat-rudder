@@ -73,4 +73,4 @@ shape, and its historical data was worth keeping.
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

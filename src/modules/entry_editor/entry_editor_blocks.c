@@ -1,5 +1,6 @@
 #include "entry_editor_blocks.h"
 #include "../../utils/generate_url_theme.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/read_file.h"
 #include "../../utils/template_utils.h"
 #include <stdlib.h>
@@ -42,11 +43,16 @@ static char *render_lang_fields(const CmsContentBlockEdit *block,
 
     char *result = strdup("");
     for (size_t i = 0; result && i < lang_count; i++) {
-        char *field = render_template(field_tpl, langs[i].code,
-                                       text_rows(block->text_values[i]),
-                                       block->text_values[i]);
-        result = field ? str_append(result, field) : NULL;
+        // A paragraph is edited in place, so here too it holds only the tags a
+        // reader would get: the editor's page must not run what an entry has.
+        char *rich = strcmp(block->type, "paragraph") == 0 ? html_safe_rich(block->text_values[i]) : NULL;
+        char *text = html_safe_field(rich ? rich : block->text_values[i]);
+        char *field = text ? render_template(field_tpl, langs[i].code,
+                                              text_rows(block->text_values[i]), text) : NULL;
+        result = field ? str_append(result, field) : (free(result), NULL);
         free(field);
+        free(text);
+        free(rich);
     }
 
     free(field_tpl);
@@ -57,7 +63,9 @@ static char *render_lang_fields(const CmsContentBlockEdit *block,
 static char *render_notext_block(const CmsContentBlockEdit *block, const char *tpl_path, int epoch) {
     char *tpl = load_template(tpl_path, epoch);
     if (!tpl) return NULL;
-    char *result = render_template(tpl, block->id, block->extra_data ? block->extra_data : "");
+    char *extra = html_safe_field(block->extra_data ? block->extra_data : "");
+    char *result = extra ? render_template(tpl, block->id, extra) : NULL;
+    free(extra);
     free(tpl);
     return result;
 }
@@ -69,8 +77,10 @@ static char *render_extra_block(const CmsContentBlockEdit *block, const char *tp
     if (!tpl) return NULL;
 
     char *fields = render_lang_fields(block, langs, lang_count, epoch);
-    char *result = fields ? render_template(tpl, block->id, fields, block->extra_data) : NULL;
+    char *extra = html_safe_field(block->extra_data ? block->extra_data : "");
+    char *result = fields && extra ? render_template(tpl, block->id, fields, extra) : NULL;
 
+    free(extra);
     free(fields);
     free(tpl);
     return result;
@@ -86,8 +96,10 @@ static char *render_image_block(const CmsContentBlockEdit *block,
     if (!tpl) return NULL;
 
     char *fields = render_lang_fields(block, langs, lang_count, epoch);
-    char *result = fields ? render_template(tpl, block->id, block->extra_data, fields) : NULL;
+    char *extra = html_safe_field(block->extra_data ? block->extra_data : "");
+    char *result = fields && extra ? render_template(tpl, block->id, extra, fields) : NULL;
 
+    free(extra);
     free(fields);
     free(tpl);
     return result;

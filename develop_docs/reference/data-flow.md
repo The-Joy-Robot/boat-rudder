@@ -110,16 +110,18 @@ many requests" would spend exactly the CPU the rejection is meant to save.
 
 **Rate limiting state machine (per IP entry, under `ip_table_mutex`):**
 ```
-NEW IP → empty slot: count=1, blocked=0
+NEW IP → empty slot: count=1, window_start=now, blocked=0
          no empty slot: evict the entry with the oldest last_conn (LRU)
 KNOWN IP:
   blocked && (now - last_rejected) <= 2 × ddos_rate_window_secs → reject
   blocked && expired                                            → blocked=0, count=0
-  (now - last_conn) <  ddos_rate_window_secs → count++, last_conn=now
-                                               count > ddos_rate_limit → blocked=1,
-                                               last_rejected=now, reject
-  (now - last_conn) >= ddos_rate_window_secs → count=1, last_conn=now
+  last_conn=now
+  (now - window_start) <  ddos_rate_window_secs → count++
+                                                  count > ddos_rate_limit → blocked=1,
+                                                  last_rejected=now, reject
+  (now - window_start) >= ddos_rate_window_secs → count=1, window_start=now
 ```
+`now` comes from `CLOCK_MONOTONIC`, so a change of the system's time does not affect it.
 
 **Cleanup thread** (`ip_table_cleanup_thread()`), every `ddos_cleanup_interval_secs`
 (`pthread_cond_timedwait`, so `server_stop()` can wake it at once):
@@ -636,4 +638,4 @@ Details: [wap-gateway.md](wap-gateway.md).
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

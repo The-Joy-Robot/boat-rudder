@@ -7,10 +7,12 @@ docPage({ link: "docs-media", blocks: [
         "Every picture the site shows lives in the <strong>media library</strong>: <em>Content &gt; Media library</em>. The editor opens the same library when you pick a picture for a block or a cover.",
         "Todas las imágenes que muestra el sitio viven en la <strong>biblioteca de medios</strong>: <em>Content &gt; Media library</em>. El editor abre la misma biblioteca cuando eliges una imagen para un bloque o una portada."),
     shot("guide-media-library",
-        "The media library. 1: your folders. 2: drop pictures here, or browse your computer. 3: actions on the selected pictures. 4: the pictures of the open folder.",
-        "La biblioteca de medios. 1: tus carpetas. 2: suelta imágenes aquí, o búscalas en tu computadora. 3: acciones sobre las imágenes elegidas. 4: las imágenes de la carpeta abierta."),
+        "The media library. 1: your folders. 2: drop pictures here, or browse your computer. 3: actions on the selected pictures. 4: the search box. 5: the pictures of the open folder.",
+        "La biblioteca de medios. 1: tus carpetas. 2: suelta imágenes aquí, o búscalas en tu computadora. 3: acciones sobre las imágenes elegidas. 4: el buscador. 5: las imágenes de la carpeta abierta."),
 
     h2("Folders", "Carpetas"),
+    p("Folders are listed from the newest, at the top, to the oldest.",
+      "Las carpetas se listan de la más reciente, arriba, a la más antigua."),
     ul([
         "+ New: creates a folder. Names use letters, numbers, dashes and underscores, 3 to 60 characters.",
         "Rename: renames the selected folder.",
@@ -22,6 +24,11 @@ docPage({ link: "docs-media", blocks: [
         "Delete: borra la carpeta elegida, solo si está vacía.",
         "Quién ve qué: un Autor ve y administra solo sus carpetas; un Administrador ve las de todos, marcadas con su dueño.",
     ]),
+
+    h2("Searching", "Buscar"),
+    p(
+        "Type in the <em>Search all images...</em> box to find pictures by their name or their folder's, in all the folders you can see. With several words, in any order, it shows the pictures that match them all. Each result says which folder it is in. Empty the box, or press Escape, to go back to the folder you were in.",
+        "Escribe en el cuadro <em>Search all images...</em> para encontrar imágenes por su nombre o el de su carpeta, en todas las carpetas que puedes ver. Con varias palabras, en cualquier orden, muestra las imágenes que coinciden con todas. Cada resultado indica en qué carpeta está. Vacía el cuadro, o presiona Escape, para volver a la carpeta en la que estabas."),
 
     h2("Uploading", "Subir imágenes"),
     ol([
@@ -73,8 +80,15 @@ docPage({ link: "docs-media", blocks: [
         "Un clic en una imagen (no en su casilla) la abre en grande; las flechas recorren la carpeta. Cuando el editor abrió la biblioteca, la vista grande tiene además un botón que usa la imagen en pantalla y cierra ambas ventanas: <strong>Use this image</strong> para un bloque de imagen o una portada, <strong>Add and use selected</strong> para una galería, que la suma a las imágenes ya marcadas."),
 
     h2("Editing a picture", "Editar una imagen"),
-    p("Check one picture and press <strong>Edit image</strong>. The tools:",
-      "Marca una imagen y presiona <strong>Edit image</strong>. Las herramientas:"),
+    p("Check one picture and press <strong>Edit image</strong>.",
+      "Marca una imagen y presiona <strong>Edit image</strong>."),
+    shot("guide-image-editor-open",
+        "1: the checked picture. 2: Edit image, which is available with only one picture checked.",
+        "1: la imagen marcada. 2: Edit image, disponible con una sola imagen marcada."),
+    shot("guide-image-editor",
+        "The image editor, about to crop. 1: the tools. 2: the options of the chosen tool. 3: the part to keep; drag its edges to adjust it. 4: undo and redo. 5: save a copy. 6: replace the original.",
+        "El editor de imágenes, a punto de recortar. 1: las herramientas. 2: las opciones de la herramienta elegida. 3: la parte que se conserva; arrastra sus bordes para ajustarla. 4: deshacer y rehacer. 5: guardar una copia. 6: reemplazar el original."),
+    p("The tools:", "Las herramientas:"),
     table([
         ["Tool", "What it does"],
         ["Crop", "Drag over the part to keep, adjust it, and press Enter. It can keep a proportion or take exact pixels."],
@@ -96,10 +110,19 @@ docPage({ link: "docs-media", blocks: [
         ["Color", "Brillo, contraste y saturación."],
         ["Background", "Quita el fondo y lo rellena con un color. Un Administrador lo activa en Settings, Background removal."],
     ]),
+    shot("guide-image-editor-draw",
+        "Highlighter over the page's menu, and Pencil around the boat.",
+        "Highlighter sobre el menú de la página y Pencil alrededor del barco."),
+    shot("guide-image-editor-text",
+        "Text, in bold and with a white background, still open to edit or move.",
+        "Text, en negrita y con fondo blanco, todavía abierto para editarlo o moverlo."),
     p("<strong>Replace original</strong> changes the picture everywhere it is used, and can't be undone. <strong>Save a copy</strong> adds a new picture to the same folder.",
       "<strong>Replace original</strong> cambia la imagen en todos los lugares donde se usa, y no se puede deshacer. <strong>Save a copy</strong> agrega una imagen nueva a la misma carpeta."),
     note("To hide a password or personal data, use the strong blur or a solid color and replace the original: with a copy, the original stays published at its address.",
          "Para ocultar una contraseña o datos personales, usa el difuminado fuerte o un color sólido y reemplaza el original: con una copia, el original sigue publicado en su dirección."),
+    shot("guide-image-editor-blur",
+        "Blur over the address in Document URL: it can no longer be read.",
+        "Blur sobre la dirección en Document URL: ya no se puede leer."),
 
     h2("Galleries", "Galerías"),
     p(

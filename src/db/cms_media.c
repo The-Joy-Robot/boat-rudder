@@ -1,5 +1,6 @@
 #define _XOPEN_SOURCE 700
 #include "cms_media.h"
+#include "cms_search.h"
 #include "cms_users_admin.h"
 #include "mongodb_manager.h"
 #include "../utils/log.h"
@@ -38,7 +39,7 @@ void cms_get_media_directories(const char *author_id, CmsMediaDirectory **out, s
             memset(&aoid, 0, sizeof(aoid));
         BSON_APPEND_OID(query, "author_id", &aoid);
     }
-    bson_t *opts = BCON_NEW("sort", "{", "_id", BCON_INT32(1), "}",
+    bson_t *opts = BCON_NEW("sort", "{", "_id", BCON_INT32(-1), "}",
                             "limit", BCON_INT64(MEDIA_LIST_LIMIT));
 
     mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(col, query, opts, NULL);
@@ -240,9 +241,8 @@ int64_t cms_count_media_in_directory(const char *dir_id_hex) {
 // ---- media items ----
 
 // Fills one CmsMediaItem from an aggregate result document shaped by the
-// $lookup/$unwind stages below (author_info, dir_info alongside the raw
-// media fields) - shared by cms_get_media_items() and
-// cms_get_media_item_by_id() so the two stay in sync.
+// $lookup/$unwind stages of find_media_items() (author_info, dir_info
+// alongside the raw media fields).
 static void fill_media_item_from_doc(CmsMediaItem *item, const bson_t *doc) {
     memset(item, 0, sizeof(*item));
 
@@ -286,119 +286,70 @@ static void fill_media_item_from_doc(CmsMediaItem *item, const bson_t *doc) {
         bson_oid_to_string(bson_iter_oid(&iter), item->dir_id);
 }
 
-void cms_get_media_items(const char *dir_id, const char *author_id, int skip, int limit,
-                         CmsMediaItem **out, size_t *out_count) {
+// {"$lookup": <collection> by <field>} and its $unwind, as `as`.
+static void append_lookup(bson_t *pipeline, int *stage, const char *from, const char *field,
+                          const char *as, const char *path) {
+    char idx[8];
+    bson_t s, d;
+    snprintf(idx, sizeof(idx), "%d", (*stage)++);
+    BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
+    BSON_APPEND_DOCUMENT_BEGIN(&s, "$lookup", &d);
+    BSON_APPEND_UTF8(&d, "from", from);
+    BSON_APPEND_UTF8(&d, "localField", field);
+    BSON_APPEND_UTF8(&d, "foreignField", "_id");
+    BSON_APPEND_UTF8(&d, "as", as);
+    bson_append_document_end(&s, &d);
+    bson_append_document_end(pipeline, &s);
+
+    snprintf(idx, sizeof(idx), "%d", (*stage)++);
+    BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
+    BSON_APPEND_DOCUMENT_BEGIN(&s, "$unwind", &d);
+    BSON_APPEND_UTF8(&d, "path", path);
+    BSON_APPEND_BOOL(&d, "preserveNullAndEmptyArrays", true);
+    bson_append_document_end(&s, &d);
+    bson_append_document_end(pipeline, &s);
+}
+
+// The media documents `match` selects, newest first, with their author and
+// directory. The page is cut before the two $lookups, so they run for the
+// items returned only. limit 0: no limit.
+static void find_media_items(const bson_t *match, int skip, int limit,
+                             CmsMediaItem **out, size_t *out_count) {
     *out = NULL;
     *out_count = 0;
-
-    mongoc_collection_t *col = mongodb_manager_get_collection(MEDIA_COLLECTION);
-    if (!col) return;
 
     bson_t *pipeline = bson_new();
     int stage = 0;
     char idx[8];
+    bson_t s, sort;
 
-    // $lookup author
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, l;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$lookup", &l);
-        BSON_APPEND_UTF8(&l, "from", USERS_COLLECTION);
-        BSON_APPEND_UTF8(&l, "localField", "author_id");
-        BSON_APPEND_UTF8(&l, "foreignField", "_id");
-        BSON_APPEND_UTF8(&l, "as", "author_info");
-        bson_append_document_end(&s, &l);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $unwind author_info
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, u;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$unwind", &u);
-        BSON_APPEND_UTF8(&u, "path", "$author_info");
-        BSON_APPEND_BOOL(&u, "preserveNullAndEmptyArrays", true);
-        bson_append_document_end(&s, &u);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $lookup dir
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, l;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$lookup", &l);
-        BSON_APPEND_UTF8(&l, "from", MEDIA_DIRECTORIES_COLLECTION);
-        BSON_APPEND_UTF8(&l, "localField", "dir_id");
-        BSON_APPEND_UTF8(&l, "foreignField", "_id");
-        BSON_APPEND_UTF8(&l, "as", "dir_info");
-        bson_append_document_end(&s, &l);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $unwind dir_info
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, u;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$unwind", &u);
-        BSON_APPEND_UTF8(&u, "path", "$dir_info");
-        BSON_APPEND_BOOL(&u, "preserveNullAndEmptyArrays", true);
-        bson_append_document_end(&s, &u);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $match dir_id (if specified)
-    if (dir_id && strlen(dir_id) == 24 && bson_oid_is_valid(dir_id, 24)) {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_oid_t doid;
-        bson_oid_init_from_string(&doid, dir_id);
-        bson_t s, m;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$match", &m);
-        BSON_APPEND_OID(&m, "dir_id", &doid);
-        bson_append_document_end(&s, &m);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $match author_id (if specified; an id that isn't one matches nothing)
-    if (author_id) {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_oid_t aoid;
-        if (strlen(author_id) == 24 && bson_oid_is_valid(author_id, 24))
-            bson_oid_init_from_string(&aoid, author_id);
-        else
-            memset(&aoid, 0, sizeof(aoid));
-        bson_t s, m;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$match", &m);
-        BSON_APPEND_OID(&m, "author_id", &aoid);
-        bson_append_document_end(&s, &m);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $sort by _id desc (newest first)
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, sort;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$sort", &sort);
-        BSON_APPEND_INT32(&sort, "_id", -1);
-        bson_append_document_end(&s, &sort);
-        bson_append_document_end(pipeline, &s);
-    }
-    // $skip
+    snprintf(idx, sizeof(idx), "%d", stage++);
+    BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
+    BSON_APPEND_DOCUMENT(&s, "$match", match);
+    bson_append_document_end(pipeline, &s);
+
+    snprintf(idx, sizeof(idx), "%d", stage++);
+    BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
+    BSON_APPEND_DOCUMENT_BEGIN(&s, "$sort", &sort);
+    BSON_APPEND_INT32(&sort, "_id", -1);
+    bson_append_document_end(&s, &sort);
+    bson_append_document_end(pipeline, &s);
+
     if (skip > 0) {
         snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s;
         BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
         BSON_APPEND_INT32(&s, "$skip", skip);
         bson_append_document_end(pipeline, &s);
     }
-    // $limit
     if (limit > 0) {
         snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s;
         BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
         BSON_APPEND_INT32(&s, "$limit", limit);
         bson_append_document_end(pipeline, &s);
     }
+
+    append_lookup(pipeline, &stage, USERS_COLLECTION, "author_id", "author_info", "$author_info");
+    append_lookup(pipeline, &stage, MEDIA_DIRECTORIES_COLLECTION, "dir_id", "dir_info", "$dir_info");
 
     mongoc_cursor_t *cursor = mongodb_manager_aggregate(MEDIA_COLLECTION, pipeline);
     const bson_t *doc;
@@ -407,18 +358,143 @@ void cms_get_media_items(const char *dir_id, const char *author_id, int skip, in
     CmsMediaItem *list = calloc(cap, sizeof(*list));
     size_t count = 0;
 
-    while (mongoc_cursor_next(cursor, &doc)) {
-        if (count >= cap) { cap *= 2; list = realloc(list, cap * sizeof(*list)); }
+    while (list && mongoc_cursor_next(cursor, &doc)) {
+        if (count >= cap) {
+            CmsMediaItem *grown = realloc(list, cap * 2 * sizeof(*list));
+            if (!grown) break;
+            list = grown;
+            cap *= 2;
+        }
         fill_media_item_from_doc(&list[count], doc);
         count++;
     }
 
     mongoc_cursor_destroy(cursor);
     bson_destroy(pipeline);
-    mongoc_collection_destroy(col);
 
     *out = list;
     *out_count = count;
+}
+
+// Appends "author_id": an id that isn't one matches nothing, not everything.
+static void append_author_scope(bson_t *match, const char *author_id) {
+    if (!author_id) return;
+    bson_oid_t aoid;
+    if (strlen(author_id) == 24 && bson_oid_is_valid(author_id, 24))
+        bson_oid_init_from_string(&aoid, author_id);
+    else
+        memset(&aoid, 0, sizeof(aoid));
+    BSON_APPEND_OID(match, "author_id", &aoid);
+}
+
+void cms_get_media_items(const char *dir_id, const char *author_id, int skip, int limit,
+                         CmsMediaItem **out, size_t *out_count) {
+    bson_t *match = bson_new();
+    if (dir_id && strlen(dir_id) == 24 && bson_oid_is_valid(dir_id, 24)) {
+        bson_oid_t doid;
+        bson_oid_init_from_string(&doid, dir_id);
+        BSON_APPEND_OID(match, "dir_id", &doid);
+    }
+    append_author_scope(match, author_id);
+    find_media_items(match, skip, limit, out, out_count);
+    bson_destroy(match);
+}
+
+// {"$or": [{"name": /re/i}, {"dir_id": {"$in": [directories named /re/i]}}]}
+static void append_word_clause(bson_t *clauses, int index, const char *re) {
+    char key[16];
+    bson_t clause, alternatives, by_name, by_dir, in, ids;
+    snprintf(key, sizeof(key), "%d", index);
+    BSON_APPEND_DOCUMENT_BEGIN(clauses, key, &clause);
+    BSON_APPEND_ARRAY_BEGIN(&clause, "$or", &alternatives);
+
+    BSON_APPEND_DOCUMENT_BEGIN(&alternatives, "0", &by_name);
+    BSON_APPEND_REGEX(&by_name, "name", re, "i");
+    bson_append_document_end(&alternatives, &by_name);
+
+    BSON_APPEND_DOCUMENT_BEGIN(&alternatives, "1", &by_dir);
+    BSON_APPEND_DOCUMENT_BEGIN(&by_dir, "dir_id", &in);
+    BSON_APPEND_ARRAY_BEGIN(&in, "$in", &ids);
+    mongoc_collection_t *col = mongodb_manager_get_collection(MEDIA_DIRECTORIES_COLLECTION);
+    if (col) {
+        bson_t *query = bson_new();
+        BSON_APPEND_REGEX(query, "name", re, "i");
+        bson_t *opts = BCON_NEW("projection", "{", "_id", BCON_INT32(1), "}");
+        mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(col, query, opts, NULL);
+        const bson_t *doc;
+        for (int i = 0; mongoc_cursor_next(cursor, &doc);) {
+            bson_iter_t iter;
+            if (!bson_iter_init_find(&iter, doc, "_id") || !BSON_ITER_HOLDS_OID(&iter)) continue;
+            snprintf(key, sizeof(key), "%d", i++);
+            BSON_APPEND_OID(&ids, key, bson_iter_oid(&iter));
+        }
+        mongoc_cursor_destroy(cursor);
+        bson_destroy(opts);
+        bson_destroy(query);
+        mongoc_collection_destroy(col);
+    }
+    bson_append_array_end(&in, &ids);
+    bson_append_document_end(&by_dir, &in);
+    bson_append_document_end(&alternatives, &by_dir);
+
+    bson_append_array_end(&clause, &alternatives);
+    bson_append_document_end(clauses, &clause);
+}
+
+void cms_search_media_items(const char *query, const char *author_id, int skip, int limit,
+                            CmsMediaItem **out, size_t *out_count) {
+    *out = NULL;
+    *out_count = 0;
+    if (!query || !bson_utf8_validate(query, strlen(query), false)) return;
+
+    char *words = strdup(query);
+    if (!words) return;
+
+    bson_t *match = bson_new();
+    append_author_scope(match, author_id);
+
+    bson_t clauses;
+    int count = 0;
+    char *save = NULL;
+    BSON_APPEND_ARRAY_BEGIN(match, "$and", &clauses);
+    for (char *w = strtok_r(words, " \t\r\n", &save); w && count < MEDIA_SEARCH_WORDS;
+         w = strtok_r(NULL, " \t\r\n", &save)) {
+        char *re = cms_search_regex_literal(w);
+        if (!re) break;
+        append_word_clause(&clauses, count++, re);
+        free(re);
+    }
+    bson_append_array_end(match, &clauses);
+
+    if (count > 0) find_media_items(match, skip, limit, out, out_count);
+    bson_destroy(match);
+    free(words);
+}
+
+bool cms_get_media_item_by_url(const char *url, const char *author_id, CmsMediaItem *out) {
+    memset(out, 0, sizeof(*out));
+    const char *name = url ? strrchr(url, '/') : NULL;
+    if (!name || !name[1] || !bson_utf8_validate(url, strlen(url), false)) return false;
+
+    bson_t *match = BCON_NEW("name", BCON_UTF8(name + 1));
+    append_author_scope(match, author_id);
+    CmsMediaItem *items = NULL;
+    size_t count = 0;
+    find_media_items(match, 0, 0, &items, &count);
+    bson_destroy(match);
+
+    bool found = false;
+    for (size_t i = 0; i < count && !found; i++) {
+        char path[1024];
+        snprintf(path, sizeof(path), "/content/posts/%s/%s/%s",
+                 items[i].author_username, items[i].dir_name, items[i].name);
+        if (strcmp(path, url) == 0) {
+            *out = items[i];
+            found = true;
+        }
+    }
+    cms_media_items_free(items, count);
+    return found;
 }
 
 void cms_media_items_free(CmsMediaItem *items, size_t count) {
@@ -489,90 +565,18 @@ bool cms_get_media_item_by_id(const char *id_hex, CmsMediaItem *out) {
     memset(out, 0, sizeof(*out));
     if (!id_hex || strlen(id_hex) != 24 || !bson_oid_is_valid(id_hex, 24)) return false;
 
-    mongoc_collection_t *col = mongodb_manager_get_collection(MEDIA_COLLECTION);
-    if (!col) return false;
-
     bson_oid_t oid;
     bson_oid_init_from_string(&oid, id_hex);
+    bson_t *match = BCON_NEW("_id", BCON_OID(&oid));
 
-    // Same $lookup/$unwind shape as cms_get_media_items(), just narrowed to
-    // one document up front instead of a whole directory's worth.
-    bson_t *pipeline = bson_new();
-    int stage = 0;
-    char idx[8];
+    CmsMediaItem *items = NULL;
+    size_t count = 0;
+    find_media_items(match, 0, 1, &items, &count);
+    bson_destroy(match);
 
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, m;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$match", &m);
-        BSON_APPEND_OID(&m, "_id", &oid);
-        bson_append_document_end(&s, &m);
-        bson_append_document_end(pipeline, &s);
-    }
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, l;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$lookup", &l);
-        BSON_APPEND_UTF8(&l, "from", USERS_COLLECTION);
-        BSON_APPEND_UTF8(&l, "localField", "author_id");
-        BSON_APPEND_UTF8(&l, "foreignField", "_id");
-        BSON_APPEND_UTF8(&l, "as", "author_info");
-        bson_append_document_end(&s, &l);
-        bson_append_document_end(pipeline, &s);
-    }
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, u;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$unwind", &u);
-        BSON_APPEND_UTF8(&u, "path", "$author_info");
-        BSON_APPEND_BOOL(&u, "preserveNullAndEmptyArrays", true);
-        bson_append_document_end(&s, &u);
-        bson_append_document_end(pipeline, &s);
-    }
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, l;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$lookup", &l);
-        BSON_APPEND_UTF8(&l, "from", MEDIA_DIRECTORIES_COLLECTION);
-        BSON_APPEND_UTF8(&l, "localField", "dir_id");
-        BSON_APPEND_UTF8(&l, "foreignField", "_id");
-        BSON_APPEND_UTF8(&l, "as", "dir_info");
-        bson_append_document_end(&s, &l);
-        bson_append_document_end(pipeline, &s);
-    }
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s, u;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_DOCUMENT_BEGIN(&s, "$unwind", &u);
-        BSON_APPEND_UTF8(&u, "path", "$dir_info");
-        BSON_APPEND_BOOL(&u, "preserveNullAndEmptyArrays", true);
-        bson_append_document_end(&s, &u);
-        bson_append_document_end(pipeline, &s);
-    }
-    {
-        snprintf(idx, sizeof(idx), "%d", stage++);
-        bson_t s;
-        BSON_APPEND_DOCUMENT_BEGIN(pipeline, idx, &s);
-        BSON_APPEND_INT32(&s, "$limit", 1);
-        bson_append_document_end(pipeline, &s);
-    }
-
-    mongoc_cursor_t *cursor = mongodb_manager_aggregate(MEDIA_COLLECTION, pipeline);
-    const bson_t *doc;
-    bool found = false;
-    if (mongoc_cursor_next(cursor, &doc)) {
-        fill_media_item_from_doc(out, doc);
-        found = true;
-    }
-
-    mongoc_cursor_destroy(cursor);
-    bson_destroy(pipeline);
-    mongoc_collection_destroy(col);
+    bool found = count > 0;
+    if (found) *out = items[0];
+    cms_media_items_free(items, count);
     return found;
 }
 

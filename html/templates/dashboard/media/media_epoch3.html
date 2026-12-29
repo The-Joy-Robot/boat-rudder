@@ -46,6 +46,7 @@
       <button class="boat-rudder-media__select-btn boat-rudder-btn" id="btn-media-edit" onclick="editSelectedMedia()" title="Select one image to edit it" disabled>Edit image</button>
       <button class="boat-rudder-media__select-btn boat-rudder-btn boat-rudder-btn--primary" id="btn-media-move" onclick="openMoveMediaPicker()" disabled>Move to...</button>
       <button class="boat-rudder-media__select-btn boat-rudder-btn--danger boat-rudder-btn" id="btn-media-delete" onclick="deleteSelectedMedia()" disabled>Delete selected</button>
+      <input class="boat-rudder-media__search boat-rudder-input boat-rudder-input--sm" id="media-search" type="search" maxlength="100" placeholder="Search all images..." aria-label="Search images by name or directory" autocomplete="off">
     </div>
 
     <div id="media-move-picker" class="boat-rudder-media__move-picker boat-rudder-card" style="display:none">
@@ -113,7 +114,9 @@
     // and Shift doesn't extend a range.
     function isSinglePick() {
       return window.contentEditorGalleryType === 'image-block' ||
-             window.contentEditorGalleryType === 'header';
+             window.contentEditorGalleryType === 'header' ||
+             // A gallery's photo, clicked to change that one.
+             !!window._galleryTargetUrl;
     }
 
     function uncheckOthers(items, keep) {
@@ -124,6 +127,17 @@
         delete it.dataset.selectedAt;
       });
     }
+
+    // Makes `item` the selection, from the page's own code.
+    window.selectOnlyMediaItem = function (item) {
+      uncheckOthers(Array.from(document.querySelectorAll('.boat-rudder-media__photo')), item);
+      item.querySelector('input[type="checkbox"]').checked = true;
+      item.classList.add('boat-rudder-media__photo--selected');
+      selectionCounter++;
+      item.dataset.selectedAt = selectionCounter;
+      lastCheckedIndex = null;
+      window.updateMediaSelectionButtons();
+    };
 
     // The lightbox's "Use this image": selects the photo on screen (the only
     // one, for single-choice picks; added to the rest otherwise) and hands
@@ -203,12 +217,20 @@
       if (e.key === 'Escape') {
         var media = document.querySelector('.boat-rudder-media--dirs-open');
         if (media) { window.toggleMediaDirectories(false); return; }
+        // In the search box, Escape clears the search first.
+        var searching = e.target.id === 'media-search';
+        if (searching && e.target.value) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.clearMediaSearch();
+          return;
+        }
         // Nothing selected: Escape closes the picker, like its x - and goes
         // no further, or the entry editor would close the block it was opened
         // for too. Not while typing a directory's name.
         var modal = document.querySelector('.boat-rudder-modal .boat-rudder-media');
         modal = modal && modal.closest('.boat-rudder-modal');
-        var typing = e.target.matches && e.target.matches('input:not([type=checkbox]), textarea');
+        var typing = !searching && e.target.matches && e.target.matches('input:not([type=checkbox]), textarea');
         if (modal && !typing && !document.querySelector('.boat-rudder-media__photo--selected')) {
           e.stopPropagation();
           modal.style.display = 'none';
@@ -244,7 +266,8 @@
     var li = document.createElement('li');
     li.id = 'new-directory-container';
     li.innerHTML = '<input type="text" class="boat-rudder-media__dir-new-input boat-rudder-input" onblur="createNewDirectory()" onkeypress="return validarCaracter(event)" id="new-directory-name" placeholder="Directory name">';
-    list.appendChild(li);
+    list.prepend(li);
+    list.scrollTop = 0;
     document.getElementById('new-directory-name').focus();
   };
 
@@ -261,16 +284,29 @@
     })
     .then(responseTextOrThrow)
     .then(function (html) {
-      document.getElementById('media-directory-contents-list').innerHTML += html;
+      document.getElementById('media-directory-contents-list').insertAdjacentHTML('afterbegin', html);
     })
     .catch(function (err) { console.error('Error:', err); alert(err.message); });
   };
 
-  // Empties the photo grid and loads its first page again - of one
-  // directory, or ("") of the latest uploads across all of them, the list
-  // the picker opens on. The infinite scroll pages on from there.
+  // Empties the photo grid and loads its first page again - of the search,
+  // if there is one, of one directory, or ("") of the latest uploads across
+  // all of them, the list the picker opens on. The infinite scroll pages on
+  // from there. Every reload is a new "generation": an answer to an earlier
+  // one that arrives late is dropped.
+  window.boatRudderMediaGeneration = (window.boatRudderMediaGeneration || 0) + 1;
+
+  function mediaSearchText() {
+    var input = document.getElementById('media-search');
+    return input ? input.value.trim() : '';
+  }
+
   function reloadMediaGrid(directoryId) {
+    window.boatRudderMediaGeneration++;
     window.contentEditorGalleryEnd = false;
+    window.contentEditorGalleryLoading = false;
+    document.getElementById('media-content-dynamically')
+      .classList.toggle('boat-rudder-media__grid--search', !!mediaSearchText());
     document.getElementById('media-content-start').value = '0';
     document.getElementById('media-content-end').value = String(MEDIA_PAGE);
     document.getElementById('media-content-dynamically').innerHTML = '';
@@ -278,19 +314,66 @@
     return getMediaContents(directoryId, 0, MEDIA_PAGE);
   }
 
+  // Search: by name, over every directory, as the text is typed. It takes the
+  // place of the selected directory, which comes back when it is cleared -
+  // and stays the one uploads go to.
+  var searchTimer = null, dirBeforeSearch = null;
+
+  function setDirectoryButtons(enabled) {
+    ['btn-dir-rename', 'btn-dir-delete'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) btn.disabled = !enabled;
+    });
+  }
+
+  function unmarkDirectories() {
+    document.querySelectorAll('.boat-rudder-media__dir-item--selected')
+      .forEach(function (item) { item.classList.remove('boat-rudder-media__dir-item--selected'); });
+  }
+
+  function runMediaSearch() {
+    clearTimeout(searchTimer);
+    var baseDir = document.getElementById('media-directory-selected');
+    var current = document.getElementById('media-dirs-current');
+    if (mediaSearchText()) {
+      if (dirBeforeSearch === null) dirBeforeSearch = baseDir.value;
+      baseDir.value = '';
+      unmarkDirectories();
+      setDirectoryButtons(false);
+      if (current) current.textContent = 'Search results';
+      reloadMediaGrid('');
+    } else if (dirBeforeSearch !== null) {
+      var back = dirBeforeSearch;
+      dirBeforeSearch = null;
+      if (back && document.getElementById('media-directory-row_' + back)) { selectDirectory(back); return; }
+      if (current) current.textContent = 'Latest uploads';
+      reloadMediaGrid('');
+    }
+  }
+
+  window.clearMediaSearch = function () {
+    document.getElementById('media-search').value = '';
+    runMediaSearch();
+  };
+
+  document.getElementById('media-search').addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runMediaSearch, this.value ? 250 : 0);
+  });
+
   window.selectDirectory = function (directoryId) {
+    clearTimeout(searchTimer);
+    dirBeforeSearch = null;
+    document.getElementById('media-search').value = '';
+
     var baseDir = document.getElementById('media-directory-selected');
     if (baseDir) baseDir.value = directoryId;
 
-    document.querySelectorAll('.boat-rudder-media__dir-item--selected')
-      .forEach(function (item) { item.classList.remove('boat-rudder-media__dir-item--selected'); });
+    unmarkDirectories();
     var selected = document.querySelector('.boat-rudder-media__dir-item[onclick*="' + directoryId + '"]');
     if (selected) selected.classList.add('boat-rudder-media__dir-item--selected');
 
-    var btnRename = document.getElementById('btn-dir-rename');
-    var btnDelete = document.getElementById('btn-dir-delete');
-    if (btnRename) btnRename.disabled = false;
-    if (btnDelete) btnDelete.disabled = false;
+    setDirectoryButtons(true);
 
     var nameInput = document.getElementById('media-directory-name_' + directoryId);
     var current = document.getElementById('media-dirs-current');
@@ -298,7 +381,62 @@
     // A click into the rename field also lands here; keep the drawer open for it.
     if (!document.activeElement || document.activeElement.tagName !== 'INPUT') toggleMediaDirectories(false);
 
-    reloadMediaGrid(directoryId);
+    return reloadMediaGrid(directoryId);
+  };
+
+  function mediaItemByUrl(url) {
+    return Array.from(document.querySelectorAll('.boat-rudder-media__photo')).find(function (item) {
+      return item.querySelector('input[name="media-item-url"]').value === url;
+    });
+  }
+
+  function mediaNote(text) {
+    var feedbackEl = document.getElementById('upload-feedback');
+    if (!feedbackEl) return;
+    var note = document.createElement('div');
+    note.className = 'boat-rudder-media__progress-item';
+    note.textContent = text;
+    feedbackEl.appendChild(note);
+    setTimeout(function () { note.remove(); }, 6000);
+  }
+
+  // Selects a picture in the grid as it is now, first in it when the page
+  // loaded so far doesn't hold it.
+  function selectMediaUrl(url, card) {
+    var item = mediaItemByUrl(url);
+    if (item) {
+      item.scrollIntoView({ block: 'nearest' });
+    } else if (card) {
+      document.getElementById('media-content-dynamically').prepend(card);
+      item = card;
+      refreshEditedThumbs();
+    }
+    if (item) selectOnlyMediaItem(item);
+  }
+
+  function fetchMediaCard(url) {
+    return fetch('/dashboard/api/media/item?url=' + encodeURIComponent(url))
+      .then(responseTextOrThrow)
+      .then(function (html) {
+        var wrapper = document.createElement('div');
+        wrapper.innerHTML = html;
+        return wrapper.firstElementChild;
+      });
+  }
+
+  // Opens the picture's directory with the picture selected: the entry
+  // editor's click on a block's picture.
+  window.showMediaItem = function (url) {
+    var generation = window.boatRudderMediaGeneration;
+    return fetchMediaCard(url).then(function (card) {
+      // Another directory, or a search, was chosen meanwhile.
+      if (generation !== window.boatRudderMediaGeneration) return;
+      return selectDirectory(card.dataset.dirId).then(function () {
+        if (window.boatRudderMediaGeneration === generation + 1) selectMediaUrl(url, card);
+      });
+    }).catch(function () {
+      mediaNote('The current image is not in your library: it was deleted, or it belongs to another author.');
+    });
   };
 
   window.renameDirectoryBtnHandler = function () {
@@ -376,7 +514,7 @@
   // is reloaded rather than pruned.
   function refreshSelectedDirectory() {
     var current = document.getElementById('media-directory-selected');
-    reloadMediaGrid(current ? current.value : '');
+    return reloadMediaGrid(current ? current.value : '');
   }
 
   // A replaced image keeps its URL, and this page would go on showing the
@@ -416,18 +554,21 @@
           // The other pages this browser shows it on: it may keep a picture
           // for an hour, as it does a script.
           var base = url.replace(/\.[A-Za-z0-9]+$/, ''), ext = url.slice(base.length);
+          document.dispatchEvent(new CustomEvent('boat-rudder-media-replaced', { detail: { url: url } }));
           ['_full' + ext, '_half' + ext, '_small' + ext, '_medium.gif', '_micro.gif'].forEach(function (v) {
             fetch(base + v, { cache: 'reload' }).catch(function () {});
           });
         }
-        refreshSelectedDirectory();
-        var feedbackEl = document.getElementById('upload-feedback');
-        if (!feedbackEl) return;
-        var note = document.createElement('div');
-        note.className = 'boat-rudder-media__progress-item';
-        note.textContent = (mode === 'replace' ? 'Replaced: ' : 'Saved a copy: ') + name;
-        feedbackEl.appendChild(note);
-        setTimeout(function () { note.remove(); }, 4000);
+        // The result stays selected: for "Use selected", or to edit it again.
+        var saved = url.slice(0, url.lastIndexOf('/') + 1) + name;
+        refreshSelectedDirectory().then(function () {
+          var generation = window.boatRudderMediaGeneration;
+          if (mediaItemByUrl(saved)) { selectMediaUrl(saved); return; }
+          fetchMediaCard(saved).then(function (card) {
+            if (generation === window.boatRudderMediaGeneration) selectMediaUrl(saved, card);
+          }).catch(function () {});
+        });
+        mediaNote((mode === 'replace' ? 'Replaced: ' : 'Saved a copy: ') + name);
       });
     }
 
@@ -446,10 +587,26 @@
 
   // Media contents
   function getMediaContents(directoryId, start, end) {
-    return fetch('/dashboard/api/media/contents?directory=' + directoryId + '&start=' + start + '&end=' + end + '&order=desc')
-    .then(function (r) { return r.text(); })
+    var generation = window.boatRudderMediaGeneration;
+    var query = mediaSearchText();
+    return fetch('/dashboard/api/media/contents?directory=' + directoryId + '&start=' + start + '&end=' + end +
+                 '&q=' + encodeURIComponent(query))
+    .then(responseTextOrThrow)
     .then(function (html) {
-      document.getElementById('media-content-dynamically').innerHTML += html;
+      if (generation !== window.boatRudderMediaGeneration) return null;
+      var grid = document.getElementById('media-content-dynamically');
+      var page = document.createElement('div');
+      page.innerHTML = html;
+      Array.from(page.children).forEach(function (item) {
+        // Already there: the picture showMediaItem() put first.
+        if (!document.getElementById(item.id)) grid.appendChild(item);
+      });
+      if (query && start === 0 && !html.trim()) {
+        var none = document.createElement('p');
+        none.className = 'boat-rudder-empty';
+        none.textContent = 'No images match "' + query + '".';
+        grid.appendChild(none);
+      }
       refreshEditedThumbs();
       return html;
     })
@@ -473,7 +630,8 @@
         var end = Number(document.getElementById('media-content-end').value) + MEDIA_PAGE;
         getMediaContents(dirId, start, end)
           .then(function (response) {
-            if (response && response.trim() !== '') {
+            if (response === null) return;   // the grid was reloaded meanwhile
+            if (response.trim() !== '') {
               document.getElementById('media-content-start').value = start;
               document.getElementById('media-content-end').value = end;
             } else {
@@ -503,6 +661,7 @@
     var baseDir = document.getElementById('media-directory-selected');
     var feedbackEl = document.getElementById('upload-feedback');
     if (!fileInput || !fileInput.files.length) return;
+    if (dirBeforeSearch && baseDir) baseDir.value = dirBeforeSearch;
 
     // No directory picked yet: the server drops these into this author's
     // "default" directory and hands back its id, which we then reveal in
@@ -528,7 +687,7 @@
           .then(function (r) { return r.text(); })
           .then(function (html) {
             var list = document.getElementById('media-directory-contents-list');
-            if (list) list.insertAdjacentHTML('beforeend', html);
+            if (list) list.insertAdjacentHTML('afterbegin', html);
             selectDirectory(targetDirId);
           })
           .catch(function () { selectDirectory(targetDirId); });
@@ -757,12 +916,17 @@
 
     if (window.contentEditorGalleryType === 'gallery-block' && window._galleryTargetBlock && selectedIds.length > 0) {
       // Added after the photos the gallery already has, in the order they
-      // were picked; a photo it already has isn't added twice.
+      // were picked - or, when one of its photos was clicked, in that one's
+      // place. A photo it already has isn't added twice.
       var galleryTextFields = window._galleryTargetBlock.querySelectorAll('.boat-rudder-entry-editor-block__lang-content [name="text"]');
       var current = galleryTextFields.length
         ? galleryTextFields[0].value.split(';').map(function (u) { return u.trim(); }).filter(Boolean)
         : [];
-      var joined = current.concat(selectedIds.filter(function (id) { return current.indexOf(id) < 0; })).join(';');
+      var replacing = window._galleryTargetUrl ? current.indexOf(window._galleryTargetUrl) : -1;
+      var joined = (replacing >= 0
+        ? current.map(function (u, i) { return i === replacing ? selectedIds[0] : u; })
+                 .filter(function (u, i) { return i === replacing || u !== selectedIds[0]; })
+        : current.concat(selectedIds.filter(function (id) { return current.indexOf(id) < 0; }))).join(';');
       galleryTextFields.forEach(function (f) { f.value = joined; });
       var galleryPreview = window._galleryTargetBlock.querySelector('.boat-rudder-entry-editor__gallery-preview');
       if (galleryPreview && typeof renderGalleryThumbs === 'function') renderGalleryThumbs(galleryPreview, joined);
@@ -774,6 +938,7 @@
       setContentChanged();
 
     window.galleryElementsToUpdate = [];
+    window._galleryTargetUrl = '';
     window.contentEditorGalleryType = '';
     window.contentEditorGalleryId = '';
 

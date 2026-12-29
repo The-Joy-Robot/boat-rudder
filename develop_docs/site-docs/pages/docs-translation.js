@@ -51,11 +51,11 @@ docPage({ link: "docs-translation", blocks: [
         "Site > General > Translation: elige el traductor y después su clave o dirección.", 50),
     table([
         ["Translator", "What you need"],
-        ["Azure AI Translator", "A Translator resource in the Azure portal (its free tier gives 2 million characters a month): copy its key and region here. The key is never shown again."],
+        ["Azure AI Translator", "A Translator resource in the Azure portal (its free tier gives 2 million characters a month): copy its key and region here. The key is never shown again. If Azure refuses them, the editor shows Azure's own reason."],
         ["A translator on this computer", "A LibreTranslate-compatible server running where you write. Your browser calls it directly, so the site never needs to reach it."],
     ], [
         ["Traductor", "Qué necesitas"],
-        ["Azure AI Translator", "Un recurso Translator en el portal de Azure (su nivel gratuito da 2 millones de caracteres por mes): copia aquí su clave y su región. La clave no se vuelve a mostrar."],
+        ["Azure AI Translator", "Un recurso Translator en el portal de Azure (su nivel gratuito da 2 millones de caracteres por mes): copia aquí su clave y su región. La clave no se vuelve a mostrar. Si Azure los rechaza, el editor muestra el motivo que da Azure."],
         ["Un traductor en esta computadora", "Un servidor compatible con LibreTranslate corriendo donde escribes. Tu navegador lo llama directamente, así que el sitio nunca necesita alcanzarlo."],
     ]),
     p("To translate an entry:", "Para traducir una entrada:"),
@@ -71,7 +71,7 @@ docPage({ link: "docs-translation", blocks: [
         "Revisa el resultado en cada pestaña de idioma y guarda.",
     ]),
     ul([
-        "Replace what is already written: redoes every field instead, after asking. It is unticked each time the panel opens, so it cannot be left on by mistake.",
+        "Replace what is already written: redoes every field instead, after asking. It is unchecked each time the panel opens, so it cannot be left on by mistake.",
         "What is translated: the title and summary, headings, paragraphs (keeping their formatting), lists, tables and links.",
         "What is copied: code and terminal blocks, unchanged - a translator would rename commands and keywords.",
         "What is left alone: pictures, galleries, bylines, videos, separators, social links and HTML.",

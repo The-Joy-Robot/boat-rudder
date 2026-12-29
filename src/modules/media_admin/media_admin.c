@@ -81,9 +81,9 @@ char *media_admin_render_items(const CmsMediaItem *items, size_t count, int epoc
         snprintf(content_path, sizeof(content_path), "posts/%s/%s/%s%s",
                  m->author_username, m->dir_name, base, ext);
 
-        // 8 %s: id, thumb_path, name, id, id, id, id, content_path
+        // 10 %s: id, dir_id, thumb_path, name, dir_name, id, id, id, id, content_path
         char *item = render_template(item_tpl,
-            m->id, thumb_path, m->name,
+            m->id, m->dir_id, thumb_path, m->name, m->dir_name,
             m->id, m->id, m->id, m->id, content_path);
         html = item ? str_append(html, item) : NULL;
         free(item);

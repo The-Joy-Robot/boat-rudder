@@ -26,7 +26,7 @@ Implemented in `src/web_server/server_listener.c` and `connection_thread.c`, tun
 | Defense | Mechanism | Default |
 |---|---|---|
 | **Global connection cap** | Mutex-protected `active_connections` counter checked at `accept()` (`try_register_connection()`) | `ddos_max_connections` = 200 |
-| **Per-IP rate limit** | `too_many_connections()`: connections from one address less than `ddos_rate_window_secs` apart are counted; above `ddos_rate_limit` the IP is **blocked for 2 × window**. Checked at `accept()` against the socket peer - or, with `proxy_protocol=1` and a trusted peer, on the connection thread against the PROXY header's address (`server_ip_rate_limited()`) | 500 per 5 s → 10 s ban |
+| **Per-IP rate limit** | `too_many_connections()`: connections from one address are counted in windows of `ddos_rate_window_secs`, each starting at the first connection after the previous one ended (so up to twice the limit can pass across the edge of two windows); above `ddos_rate_limit` the IP is **blocked for 2 × window**. Checked at `accept()` against the socket peer - or, with `proxy_protocol=1` and a trusted peer, on the connection thread against the PROXY header's address (`server_ip_rate_limited()`) | 500 per 5 s → 10 s ban |
 | **IP table** | `ip_entry_t[ddos_max_ips]` keyed by the 16-byte IPv6 form of the address (IPv4 as `::ffff:a.b.c.d`), `calloc`'d in `server_start()`, guarded by `ip_table_mutex` (accept thread, connection threads, cleanup thread). Full table → least-recently-seen entry evicted (LRU) | 1024 entries |
 | **Cleanup thread** | `ip_table_cleanup_thread()` wakes every `ddos_cleanup_interval_secs`, lifts expired bans and frees entries idle for `ddos_ip_stale_secs`, so a long-running process doesn't fill the table with dead IPs | 60 s / 300 s |
 | **`429` on rejection** | Rejected **plain-HTTP** connections get a best-effort `429 Too Many Requests` (`Retry-After: 10`) before close. Rejected **HTTPS** connections are just closed: answering would require completing the TLS handshake - exactly the CPU cost the rejection exists to avoid | - |
@@ -174,8 +174,9 @@ record is removed only after `rmdir()` succeeds (or the directory never existed 
 
 Reads are scoped the same way by `media_scope()`: an `admin` and the read-only `viewer` see every
 author's directories and images; an `author` only their own - the library page, its listing
-(`/dashboard/api/media/contents`), the editor's picker (`/dashboard/api/media/modal`), and
-`/dashboard/api/media/directory/item` (`404` for another author's directory).
+(`/dashboard/api/media/contents`) and its search (`?q=`), the editor's picker
+(`/dashboard/api/media/modal`), `/dashboard/api/media/directory/item` (`404` for another author's
+directory) and `/dashboard/api/media/item` (`404` for another author's picture).
 
 ### CSRF protection
 
@@ -209,6 +210,30 @@ session (any role), marked `[Draft]` and sent with `Cache-Control: no-store`; ev
 `404`.
 
 ---
+
+### What writers can publish
+
+An Autor is trusted to write, not to run code in a reader's browser, nor in the Administrador's who
+reviews the entry. `src/utils/html_safe.c` does it when the text goes into a page, on every epoch,
+so it also covers what is already stored and what an extension inserts in the database:
+
+| Text | Function | Rule |
+|---|---|---|
+| Titles, summaries, edition lines, captions, bylines, link and social names, table cells, author names | `html_safe_text()` | Plain text, escaped. Character references (`&#124;`) are kept |
+| Addresses: links, pictures, covers, social profiles, videos | `html_safe_url()` | A path, or `http(s)`, `mailto`, `tel`, `ftp`, `gopher`, `gemini`, `news`, `irc`; any other gives `#` |
+| Paragraphs, list items | `html_safe_rich()` | A list of formatting tags and attributes, written again from what was parsed. Other tags go and their text stays; `script`, `style`, `iframe`, `svg`, `form` fields and the like go whole; no `on...`, `id` or `data-...` attribute, no `style` with `url()` or `position`. Tags left open are closed, stray end tags dropped |
+| *Generic HTML* | `CmsEntry.raw_html_allowed` | As written only when the entry's `created_by` is an Administrador (or absent). In anyone else's entry - an Autor's, a deleted user's - it goes through `html_safe_rich()` |
+
+Lists of entries are escaped once, after the query, with `cms_blog_list_escape()`.
+
+An Autor can't write a *Generic HTML* block either: the add and save routes answer `403`, and a
+block that was already in the entry is saved as it was stored (`keep_raw_html()`).
+
+In the editor, every field is filled with `html_safe_field()`; a paragraph, which is edited in
+place, goes through `html_safe_rich()` first; and a *Generic HTML* preview is drawn in a sandboxed
+frame that runs no script.
+
+A new block type or listing must use these too. `tests/html_safe_test.c` has the cases.
 
 ## Blog comments
 
@@ -291,7 +316,6 @@ accepted forever.
 | **Service runs as `root`** (`scripts/boat-rudder.service`) | Any future file-write or command-injection bug gets full control of the host | Dedicated user owning `html/content` and `html/assets`, `AmbientCapabilities=CAP_NET_BIND_SERVICE` for ports 80/443 (not needed by a site behind a front, which listens on high ports), systemd sandboxing (`ProtectSystem=strict`, `ReadWritePaths=`); check what the WAP gateway's sockets and the updater need first |
 | Login CSRF | A third-party page can (only from a browser that ignores `SameSite`) sign a visitor into an attacker's account | Origin check or a pre-session token on `/login` |
 | No login throttling | Online password guessing is limited only by the connection rate limit | Per-account/IP failure counter |
-| **Table cells are not escaped** (`render_table()` / `render_table_ascii()` in `entry_page.c`, every epoch) | A writer - an Autor included - can put markup or a script in a table block, and it runs for every visitor (stored XSS); placeholders such as `<id>` simply vanish | `html_encode()` each cell before `render_template()` (epochs 1-3, WML) and the ASCII art as a whole (epochs 0-1); then drop the `{id}` workaround in `develop_docs/site-docs/lib.js` |
 | A user document without `role` reads as `admin` (`cms_get_user_role()`) | A user inserted by hand or by a tool without a role gets full access - fail-open | Read a missing role as no access (or `viewer`), after a migration that writes `role` on every existing user |
 | Analytics writes are synchronous | Each counted page view costs two MongoDB round-trips on the request thread | Batch or async writes |
 | Repository hygiene | `db_backup*/` track `users.bson` (password hashes) and `sessions.bson` (tokens); `data/GeoLite2-Country.mmdb` is tracked despite its license | Remove from version control and rotate affected credentials |
@@ -304,6 +328,7 @@ accepted forever.
 | Media uploads accepted any extension (stored XSS via `.html`/`.svg`) | Magic-byte allowlist that also sets the stored extension, and only optimizer output is kept |
 | No ownership checks in the media library | `media_can_manage()` on every media write |
 | No CSRF tokens (relied on `SameSite=Lax` only) | Session-bound token checked in `require_dashboard_session()` - [CSRF protection](#csrf-protection) |
+| What an Autor wrote reached the page as stored - titles, summaries, paragraphs, lists, links, captions, table cells, *Generic HTML* - and so did the editor's fields: a script in it ran for readers and for an Administrador (stored XSS) | [What writers can publish](#what-writers-can-publish). Long cells in very wide tables could also overflow two buffers in `render_table_ascii()` |
 | Expired sessions never purged | TTL index + startup purge (`session_manager_ensure_indexes()`) |
 | `GET /logout` let a third-party page sign a visitor out | `POST /logout` with the session's CSRF token; `GET` → `405` |
 | Optimizer `popen()` quoting could be broken by a `'` in a path component | All components are charset-restricted (usernames are `[a-z0-9._-]`, validated at creation - `cms_username_valid()` - and legacy ones were already mapped; directory names are now validated on rename too) |
@@ -315,4 +340,4 @@ accepted forever.
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

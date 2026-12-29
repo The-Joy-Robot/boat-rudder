@@ -379,6 +379,7 @@ static char *render_list(int epoch, const char *lang, const EntrySection *sectio
         cms_get_blog_entries_by_category(lang, section->type, skip, limit, category_id_hex, &entries, &entry_count);
     else
         cms_get_blog_entries(lang, section->type, skip, limit, &entries, &entry_count);
+    cms_blog_list_escape(entries, entry_count, epoch);
 
     // No stylesheet on epoch 1, so both the heading and the "no entries"
     // message's text color have to be a real attribute - were hardcoded

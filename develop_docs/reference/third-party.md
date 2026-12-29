@@ -91,4 +91,4 @@ When porting more code, note the origin in the file's header comment and add a r
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

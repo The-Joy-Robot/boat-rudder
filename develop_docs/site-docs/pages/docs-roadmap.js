@@ -1,6 +1,6 @@
 // Developer guide - Changelog and roadmap.
-// Sources: CHANGELOG.md (v0.0.2 to Unreleased), develop_docs/boat-rudder.md section 9,
-// develop_docs/reference/security.md (Known gaps). Open items checked against the code 2026-12-08.
+// Sources: CHANGELOG.md (v0.0.2 to v1.0.0), develop_docs/boat-rudder.md section 9,
+// develop_docs/reference/security.md (Known gaps). Open items checked against the code 2026-12-29.
 
 docPage({ link: "docs-roadmap", blocks: [
 
@@ -11,7 +11,8 @@ docPage({ link: "docs-roadmap", blocks: [
     h2("Releases", "Versiones"),
     table([
         ["Version", "Highlights"],
-        ["Next (0.0.9)", "A news section beside the blog, a Featured news home layout, /content, an Edition line on news, Website in the social block"],
+        ["1.0.0", "An image editor and a search box in the media library, extensions updated and restarted with one click, changing an entry's author, entries by Authors that can't carry scripts, a shutdown that never hangs"],
+        ["0.0.9", "A news section beside the blog, a Featured news home layout, /content, an Edition line on news, Website in the social block"],
         ["0.0.8", "Article index and related articles blocks, terminal block, more code languages, entry translation, extensions that answer private images, authors editing during maintenance, working while signed out in another tab"],
         ["0.0.7", "Blog comments from every epoch, site search, extensions, absolute-form requests, rich text WAP can read, several sites on one address"],
         ["0.0.6", "The read-only Observador role, permanent usernames, maintenance mode, running behind a front, full certificate chains"],
@@ -21,7 +22,8 @@ docPage({ link: "docs-roadmap", blocks: [
         ["0.0.2", "Browser detection from the dashboard, the theme customizer, favicons, per-theme stylesheets, BEM class names, the WAP gateway, code highlighting and QR short links"],
     ], [
         ["Versión", "Lo principal"],
-        ["Próxima (0.0.9)", "Una sección de noticias junto al blog, el diseño de portada Noticia destacada, /content, una línea de Edición en las noticias, Website en el bloque social"],
+        ["1.0.0", "Un editor de imágenes y un buscador en la biblioteca de medios, extensiones que se actualizan y reinician con un clic, cambio del autor de una entrada, entradas de Autores que no pueden llevar scripts, un cierre del servidor que nunca queda esperando"],
+        ["0.0.9", "Una sección de noticias junto al blog, el diseño de portada Noticia destacada, /content, una línea de Edición en las noticias, Website en el bloque social"],
         ["0.0.8", "Bloques de índice de artículos y artículos relacionados, bloque terminal, más lenguajes de código, traducción de entradas, extensiones que responden imágenes privadas, autores que editan durante el mantenimiento, seguir trabajando tras cerrar sesión en otra pestaña"],
         ["0.0.7", "Comentarios en el blog desde todas las épocas, búsqueda en el sitio, extensiones, peticiones en forma absoluta, texto enriquecido legible en WAP, varios sitios en una misma dirección"],
         ["0.0.6", "El rol de solo lectura Observador, nombres de usuario permanentes, modo mantenimiento, funcionamiento detrás de un front, cadenas de certificados completas"],

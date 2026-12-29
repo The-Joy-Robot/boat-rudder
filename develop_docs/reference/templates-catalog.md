@@ -177,4 +177,4 @@ Rendered by `entry_page.c`; formats of each block's `text`/`extra_data` are in
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

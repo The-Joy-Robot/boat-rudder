@@ -487,7 +487,8 @@ A media library for uploading and managing images used in entries. Requires a da
 | Route | Behavior |
 |---|---|
 | `GET /dashboard/media` | Full media admin page |
-| `GET /dashboard/api/media/contents` | Paginated photo grid (HTML fragment, `MEDIA_PAGE_SIZE` = 36) |
+| `GET /dashboard/api/media/contents` | Paginated photo grid (HTML fragment, `MEDIA_PAGE_SIZE` = 36); `?q=` searches by picture or directory name |
+| `GET /dashboard/api/media/item` | One photo card, by the address an entry stores (`?url=`) |
 | `GET /dashboard/api/media/directory/item` | One directory tile (after creating it) |
 | `GET /dashboard/api/media/modal` | Media picker modal (for entry editor); `?browse=1`: browse-only, for the theme customizer's *View images* |
 | `POST /dashboard/api/media/directory` | Create directory |
@@ -599,4 +600,4 @@ custom range. Module `src/modules/analytics_view/`; reference [analytics.md](ana
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

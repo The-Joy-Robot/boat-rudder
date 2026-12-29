@@ -51,13 +51,15 @@ schemas are summarized in [data-model.md](data-model.md#media).
 
 | Function | Operation |
 |---|---|
-| `cms_get_media_directories(&dirs, &count)` | Find all dirs, sorted by `_id` asc |
+| `cms_get_media_directories(author_id, &dirs, &count)` | Find all dirs (or one author's), sorted by `_id` desc: the last one created first |
 | `cms_get_media_directory_by_id(id_hex, &dir)` | Find one dir |
 | `cms_get_media_directory_by_name(name, author_id, &dir)` | Find one author's dir by exact name - used for the per-author `default` directory |
 | `cms_create_media_directory(name, parent, author_id, out_id)` | Insert dir |
 | `cms_rename_media_directory(id_hex, new_name)` | `$set` name |
 | `cms_delete_media_directory(id_hex)` | Delete dir record |
-| `cms_get_media_items(dir_id, skip, limit, &items, &count)` | Aggregation: `$lookup` author + dir, `$match` by `dir_id`, sort by `_id` desc, skip/limit |
+| `cms_get_media_items(dir_id, author_id, skip, limit, &items, &count)` | One directory's items, or every directory's when `dir_id` is empty; newest first, skip/limit |
+| `cms_search_media_items(query, author_id, skip, limit, &items, &count)` | Items whose name, or whose directory's, contains every word of `query` (any case, any order, at most `MEDIA_SEARCH_WORDS` = 8 words, matched literally); newest first |
+| `cms_get_media_item_by_url(url, author_id, &item)` | The item behind a picture address stored in an entry (`/content/posts/<username>/<directory>/<name>`, no size suffix); `false` if it isn't in the library or belongs to another author than `author_id` |
 | `cms_get_media_item_by_id(id_hex, &item)` | One item with author username and directory name/parent, to locate its files before delete/move |
 | `cms_insert_media(filename, author_id, dir_id, out_id)` | Insert media record |
 | `cms_delete_media(id_hex)` | Delete media record |
@@ -65,10 +67,12 @@ schemas are summarized in [data-model.md](data-model.md#media).
 | `cms_upsert_media_gallery(gallery_id, entry_id, urls_csv, out_id)` | Create or update gallery document |
 | `cms_get_media_gallery(id_hex, &gallery)` | Read one gallery document |
 
-`cms_get_media_items()` and `cms_get_media_item_by_id()` use a MongoDB aggregation pipeline:
-`$lookup` users (`author_id` → `username` derived from `email` prefix), `$lookup`
-media_directories (`dir_id` → `name`), `$match` by `dir_id`/`_id` (if specified),
-`$sort { _id: -1 }`, `$skip`/`$limit`. They run through `mongodb_manager_aggregate()`, not
+In these functions `author_id` limits the result to one author; `NULL` means everyone's.
+
+The functions that return items share one MongoDB aggregation pipeline (`find_media_items()`):
+`$match`, `$sort { _id: -1 }`, `$skip`/`$limit`, and only then, for the items of that page,
+`$lookup` users (`author_id` → `username` derived from `email` prefix) and `$lookup`
+media_directories (`dir_id` → `name`). They run through `mongodb_manager_aggregate()`, not
 `mongoc_collection_aggregate()`, which is broken in libmongoc 1.30.4-1+deb13u3 (see
 [data-model.md](data-model.md#known-driver-issue)).
 
@@ -152,7 +156,7 @@ Shared (theme-agnostic) since the split between `html/templates/` and `html/them
 | `media_epoch3.html` | 2 | Full page: `%s` = dirs HTML, `%s` = items HTML. Contains all inline JS. |
 | `media-directory-container_epoch3.html` | 1 | `<ul>` wrapper for directory list items |
 | `media-directory_epoch3.html` | 13 | `<li>` with hidden inputs (id × 3, name × 4, parent, author name, author id), and after the name the owner (`owner_label`: `<span class="boat-rudder-media__dir-owner">(Me)</span>` or the owner's name, HTML-encoded; empty for an Autor). Supports inline rename (hidden input shown on rename action). |
-| `item-photo_epoch3.html` | 8 | Photo card: `%s` = id (×3), thumb path, name, id (×2), content path |
+| `item-photo_epoch3.html` | 10 | Photo card: `%s` = id, directory id (`data-dir-id`), thumb path, name, directory name (shown in search results), id (×4), content path |
 | `media-modal_epoch3.html` | 1 | Modal wrapper: `%s` = media page HTML |
 | `image-editor_epoch3.html` | 1 | The image editor's `<dialog>`: `%s` = `cutout_provider`. Rendered into `media_epoch3.html` |
 
@@ -165,6 +169,7 @@ All functions are declared on `window` so they remain available after `activateS
 **Directory management**:
 - `newDirectoryBtnHandler()` - appends a text input to the directory list; `createNewDirectory()` POSTs on blur.
 - `selectDirectory(id)` - sets `#media-directory-selected`, clears the grid, loads page 1.
+- The list is newest first, so a directory just created is inserted at the top.
 - `renameDirectoryBtnHandler()` / `renameDirectory()` - toggle label/input; POSTs `id` + `newname` on blur.
 - `deleteDirectoryBtnHandler()` / `deleteDirectory(id)` - confirm + POST `id` (only empty directories are deleted).
 - Errors from these and the bulk actions are shown with `alert()` using the server's plain-text
@@ -190,6 +195,25 @@ All functions are declared on `window` so they remain available after `activateS
   the bottom. Page size is `MEDIA_PAGE = 36` in the template, kept in step with the server's
   `MEDIA_PAGE_SIZE` (`cms_media.h`). With no directory selected (the picker's initial state) the
   grid pages through the newest uploads across every directory.
+- `window.boatRudderMediaGeneration` goes up each time the grid starts over (another directory, a
+  search); an answer that arrives for an earlier generation is dropped.
+
+**Search** (`#media-search`, in the grid's toolbar):
+- `runMediaSearch()` runs 250 ms after the last keystroke and loads
+  `/dashboard/api/media/contents?q=...`, paged by the same infinite scroll. It covers every
+  directory the account can see, so none is marked while it lasts and each card shows its
+  directory's name.
+- `clearMediaSearch()` - empties the box, for Escape; picking a directory also ends the search. An empty box
+  goes back to the directory that was open before (`dirBeforeSearch`), which is also where
+  uploads made during a search go.
+
+**Opening on a picture** (from the entry editor):
+- `showMediaItem(url)` - GETs `/dashboard/api/media/item?url=`, selects the picture's directory and
+  then the picture. If the picture isn't in the directory's first page, the card the server
+  returned is placed at the top of the grid. A picture that is not in the library (`404`: deleted,
+  external, another author's) shows a notice for 6 seconds over the usual grid.
+- After an edit, the replaced picture or the new copy stays selected, and a replacement
+  dispatches `boat-rudder-media-replaced` on `document` (`detail.url`) for the entry editor.
 
 **Upload**:
 - `upload()` - iterates selected files (JPEG, PNG, GIF, WebP only; the server re-checks), XHR POST to `/dashboard/api/media/upload` with progress bar per file; reloads directory on completion.
@@ -217,9 +241,11 @@ a grid reload and on load; it also closes an open *Move to…* list once the sel
   - `header` type: `#headerImageUrl` input + header image preview
   - `image-block` type: `setBlockImage()` on `window._galleryTargetBlock` - the picture of the
     language being edited ([entry-editor.md](entry-editor.md#type-specific-controls))
-  - `gallery-block` type: all lang text fields + calls `renderGalleryThumbs()`
+  - `gallery-block` type: all lang text fields + calls `renderGalleryThumbs()`. The photos are
+    added after the ones it has; if the library was opened by clicking one of them
+    (`window._galleryTargetUrl`), only one can be picked and it takes that one's place
   - Closes the modal.
-- Escape, in this order: closes the directory drawer if it is open; else clears the selection;
+- Escape, in this order: closes the directory drawer if it is open; else clears the search, from its box; else clears the selection;
   else - nothing selected - closes the picker modal, like its ×, and stops there, so the entry
   editor doesn't also close the block it was opened for. Not while typing in one of its fields
   (a new directory's name). On `/dashboard/media`, no modal, it only clears the selection.
@@ -245,7 +271,8 @@ the filesystem. See [security.md](security.md#media-ownership).
 | Route | Method | Behavior |
 |---|---|---|
 | `GET /dashboard/media` | GET | Full media admin page via `buildPageWebSite()` |
-| `GET /dashboard/api/media/contents` | GET | Paginated photo grid HTML (`?directory=<id>&start=N&end=M`) |
+| `GET /dashboard/api/media/contents` | GET | Paginated photo grid HTML (`?directory=<id>&start=N&end=M`); `?q=<words>` searches every directory instead |
+| `GET /dashboard/api/media/item` | GET | The photo card of the picture at `?url=` (an address as entries store it), JSON-wrapped. `404` if it isn't in the library or the caller can't see it |
 | `GET /dashboard/api/media/directory/item` | GET | One directory `<li>` (`?id=`), JSON-wrapped |
 | `GET /dashboard/api/media/modal` | GET | Media picker modal HTML (raw, no page shell) |
 | `POST /dashboard/api/media/directory` | POST | `newpath` (3-60 `[A-Za-z0-9_-]`) → dir on disk + DB, owned by the caller. `409` if the caller already has one with that name. Returns rendered `<li>` HTML. |

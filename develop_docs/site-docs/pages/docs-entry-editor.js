@@ -118,12 +118,14 @@ docPage({ link: "docs-entry-editor", blocks: [
         "An open image block. 1: the block, with its caption below the picture. 2: its tools - Select photo, Size and Alignment. 3: the block's actions.",
         "Un bloque de imagen abierto. 1: el bloque, con el pie debajo de la imagen. 2: sus herramientas: Select photo, Size y Alignment. 3: las acciones del bloque."),
     ul([
-        "Select photo, or a click on the picture: opens the media library to pick or upload one.",
+        "Select photo: opens the media library to pick or upload one.",
+        "A click on the picture: opens the media library with that picture selected, to change it with Edit image or pick another one.",
         "Size: 100, 50 or 30 percent of the column.",
         "Alignment: left, center or right - or Float left / Float right, so the text that follows wraps around the picture.",
         "Caption / alt text: shown under the picture, and read aloud to people who cannot see it.",
     ], [
-        "Select photo, o un clic en la imagen: abre la biblioteca de medios para elegir o subir una.",
+        "Select photo: abre la biblioteca de medios para elegir o subir una.",
+        "Un clic en la imagen: abre la biblioteca de medios con esa imagen seleccionada, para modificarla con Edit image o elegir otra.",
         "Size: 100, 50 o 30 por ciento de la columna.",
         "Alignment: izquierda, centro o derecha, o Float left / Float right para que el texto siguiente rodee la imagen.",
         "Caption / alt text: se muestra debajo de la imagen y lo leen en voz alta los lectores de pantalla.",

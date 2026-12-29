@@ -89,6 +89,7 @@ static char *build_home_digest(int epoch, const char *lang, const char *title) {
     size_t news_count = 0;
     cms_get_blog_entries(lang, news_section->type, 0, 1 + HOME_DIGEST_NEWS_SIDE_LIMIT,
                          &news, &news_count);
+    cms_blog_list_escape(news, news_count, epoch);
     if (news_count == 0) {
         cms_blog_list_free(news, news_count);
         return NULL;

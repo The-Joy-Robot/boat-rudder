@@ -84,12 +84,12 @@ docPage({ link: "docs-add-block-type", blocks: [
         "}", "c"),
     ul([
         "block->text is already resolved to the request's language (then English, then empty).",
-        "Escape whatever is plain text. Only fields that are meant to hold HTML - a paragraph's rich text, the generic block - go through unescaped.",
+        "Make what a writer typed safe with html_safe.h: html_safe_text() for plain text, html_safe_url() for an address, html_safe_rich() for a field that holds HTML. Only the generic block of an Administrador goes through as written.",
         "Need theme colors on epochs 1-2? Read them with cms_get_theme_colors(request_theme(), &colors) and pass them as extra arguments, as render_byline() does.",
         "No markup in C: if you need a wrapper or a variant, it is another template.",
     ], [
         "block->text ya está resuelto al idioma de la petición (después inglés, después vacío).",
-        "Escapá todo lo que sea texto plano. Solo los campos pensados para contener HTML (el texto enriquecido de un párrafo, el bloque generic) pasan sin escapar.",
+        "Asegura lo que escribió un redactor con html_safe.h: html_safe_text() para texto plano, html_safe_url() para una dirección, html_safe_rich() para un campo que contiene HTML. Solo el bloque generic de un Administrador pasa tal como está escrito.",
         "¿Necesitas los colores del tema en las épocas 1-2? Léelos con cms_get_theme_colors(request_theme(), &colors) y pásalos como argumentos extra, como hace render_byline().",
         "Nada de marcado en C: si necesitas un envoltorio o una variante, es otra plantilla.",
     ]),

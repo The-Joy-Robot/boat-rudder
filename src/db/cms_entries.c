@@ -1,5 +1,6 @@
 #include "cms_entries.h"
 #include "../utils/entry_section.h"
+#include "../utils/html_safe.h"
 #include "bson_lang.h"
 #include "cms_search.h"
 #include "cms_users_admin.h"
@@ -303,6 +304,15 @@ int cms_get_entry_by_link(const char *link, const char *lang, int include_drafts
         parse_header(doc, lang, out);
         parse_categories(doc, lang, out);
         parse_content(doc, lang, out);
+
+        for (size_t i = 0; i < out->content_count; i++) {
+            if (strcmp(out->content[i].type, "generic") != 0) continue;
+            char email[256], role[USER_ROLE_BUF_SIZE];
+            out->raw_html_allowed = !out->created_by[0] ||
+                (cms_get_user_values(out->created_by, email, sizeof(email), role, sizeof(role)) == 0 &&
+                 strcmp(role, "admin") == 0);
+            break;
+        }
 
         found = 1;
     }
@@ -755,6 +765,25 @@ void cms_section_category_ids(const char *type, char ***out, size_t *out_count) 
         if ((*out)[*out_count]) (*out_count)++;
     }
     mongoc_cursor_destroy(cursor);
+}
+
+static void replace_field(char **field, char *escaped) {
+    if (!escaped) escaped = strdup(""); // out of memory: nothing, rather than raw
+    free(*field);
+    *field = escaped;
+}
+
+void cms_blog_list_escape(CmsBlogListItem *items, size_t count, int epoch) {
+    for (size_t i = 0; items && i < count; i++) {
+        CmsBlogListItem *it = &items[i];
+        replace_field(&it->link, html_safe_text(it->link, epoch));
+        replace_field(&it->header_title, html_safe_text(it->header_title, epoch));
+        replace_field(&it->header_summary, html_safe_text(it->header_summary, epoch));
+        replace_field(&it->header_edition, html_safe_text(it->header_edition, epoch));
+        replace_field(&it->header_author, html_safe_text(it->header_author, epoch));
+        if (it->header_image_url && it->header_image_url[0])
+            replace_field(&it->header_image_url, html_safe_url(it->header_image_url, epoch));
+    }
 }
 
 void cms_blog_list_free(CmsBlogListItem *items, size_t count) {

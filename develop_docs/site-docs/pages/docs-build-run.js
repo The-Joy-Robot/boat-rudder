@@ -133,7 +133,7 @@ docPage({ link: "docs-build-run", blocks: [
     p(
         "Releases are made by the maintainer with <code>scripts/release.sh</code>, on their own machine: it checks that VERSION matches and the tree is clean, archives HEAD, signs the package with the minisign secret key, tags v&lt;version&gt;, and with <code>--publish</code> creates the GitHub release with the package, its signature and the version's CHANGELOG.md section as notes.",
         "Las versiones las publica quien mantiene el proyecto con <code>scripts/release.sh</code>, en su propia máquina: verifica que VERSION coincida y que el árbol esté limpio, archiva HEAD, firma el paquete con la clave secreta de minisign, crea la etiqueta v&lt;versión&gt; y, con <code>--publish</code>, crea la release en GitHub con el paquete, su firma y la sección de CHANGELOG.md de esa versión como notas."),
-    terminal("./scripts/release.sh 0.0.9 --publish"),
+    terminal("./scripts/release.sh 1.0.0 --publish"),
     note(
         "The secret key never enters the repository and should never be on a server; only scripts/minisign.pub is committed.",
         "La clave secreta nunca entra al repositorio y no debería estar en ningún servidor; solo se versiona scripts/minisign.pub."),

@@ -42,6 +42,9 @@ typedef struct {
     bool  enabled; // false = a draft (only ever returned with include_drafts)
     char  created_by[25]; // entries.created_by as 24-char hex (who may edit it), "" if absent;
                           // filled by cms_get_entry_by_link() only
+    bool  raw_html_allowed; // may a "generic" block publish raw HTML: created_by is an
+                            // Administrador, or absent (only they can edit it then).
+                            // Looked up only for an entry with such a block
 
     char *header_image_url;
     char *header_title;
@@ -165,6 +168,10 @@ void cms_get_blog_entries_by_ids(const char *lang, const char *const *ids, size_
 // `limit`, without `exclude_id_hex` (may be NULL).
 void cms_find_blog_entries_by_title(const char *query, const char *lang, const char *exclude_id_hex,
                                     size_t limit, CmsBlogListItem **out, size_t *out_count);
+
+// Escapes what a writer typed in each item's header (html_safe.h), and its
+// link, for a page of `epoch`: call it once, before the items go into markup.
+void cms_blog_list_escape(CmsBlogListItem *items, size_t count, int epoch);
 
 // Frees every item's fields and the array itself. Safe to call with items == NULL.
 void cms_blog_list_free(CmsBlogListItem *items, size_t count);

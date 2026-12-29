@@ -17,6 +17,11 @@ Each page gets a breadcrumb, its title and lead (from the manifest) and previous
 links (from its place in the manifest) automatically. An index lists every page in the
 manifest; a page not written yet shows as *coming soon*, never as a link to a 404.
 
+`load.js` replaces each page whole: an edit made in the dashboard's entry editor is lost on the next
+run unless it is copied here first. Pictures uploaded by hand (photos of real machines, the hub's
+icons) are listed in `LIBRARY` in `lib.js` and used by name, like a screenshot; a page whose icon is
+not `icon-<link>.jpg`, in `MANIFEST.coverImages`.
+
 ## Regenerating
 
 ```bash

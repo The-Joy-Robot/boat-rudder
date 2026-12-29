@@ -1,5 +1,6 @@
 #include "search_page.h"
 #include "../blog_list/blog_list.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/entry_section.h"
 #include "../../db/cms_search.h"
 #include "../../db/mongodb_manager.h"
@@ -144,10 +145,11 @@ static char *result_item(int epoch, const char *item_tpl, const char *mark_tpl,
     char *after   = search_escape(r->after, epoch);
     char *marked  = match ? render_template(mark_tpl, match) : NULL;
     char *snippet = (before && marked && after) ? render_template("%s%s%s", before, marked, after) : NULL;
+    char *image   = r->image_url && r->image_url[0] ? html_safe_url(r->image_url, epoch) : strdup("");
     char *item = NULL;
-    if (url_enc && title && snippet && style) {
+    if (url_enc && title && snippet && style && image) {
         BlogCard card = {
-            .url = url_enc, .image_url = r->image_url, .title = title, .text = snippet,
+            .url = url_enc, .image_url = image, .title = title, .text = snippet,
             .author = "", .middle_html = section ? section->name : "",
             .date = section ? r->date : "",
             .compact = !section,
@@ -157,7 +159,7 @@ static char *result_item(int epoch, const char *item_tpl, const char *mark_tpl,
         item = render_template(item_tpl, url_enc, title, meta, snippet, "");
     }
 
-    free(url_enc); free(title); free(before); free(match); free(after); free(marked); free(snippet);
+    free(url_enc); free(title); free(before); free(match); free(after); free(marked); free(snippet); free(image);
     return item;
 }
 

@@ -127,7 +127,7 @@ templates, which now cover every epoch:
 | `terminal` | `blocks/terminal_epoch3.html` | shell (`<select>`: Linux / Unix `""`, MS-DOS / Windows `dos`, PowerShell `powershell`) - see [rendering.md](rendering.md#terminal-block) |
 | `youtube-embed` | `blocks/youtube-embed_epoch3.html` | video URL |
 | `social-networks` | `blocks/social-networks_epoch3.html` | `"<icon>\|<url>"` |
-| `generic` | `blocks/generic_epoch3.html` | unused |
+| `generic` | `blocks/generic_epoch3.html` | unused. Administradores only: for others the page has `data-no-raw-html`, no way to add one, and its field is read-only |
 | `related-posts` | `blocks/related-posts_epoch3.html` | `""` (automatic), `"<id>"` or `"<left id>\|<right id>"` |
 | `entry-index` | `blocks/entry-index_epoch3.html` | up to 20 entry ids, in order, joined by `\|` |
 
@@ -220,7 +220,7 @@ left margin on hover (hidden under 600px).
     `generic`.
   - Each type renders a `<span class="boat-rudder-empty">` placeholder
     when its field is blank. Values are HTML-escaped for client-side previews; `generic`
-    intentionally injects raw HTML, since that is what it stores.
+    is drawn in a sandboxed frame that runs no script (`renderRawPreview()`).
 
 ### Context bar
 
@@ -396,7 +396,9 @@ arrows are what work on touch screens and from the keyboard, where HTML5 drag-an
   and the drag handlers (`dragstart`/`dragover` move the tile live, `dragend` saves the order).
 - `syncGalleryInput(container)` - writes the tiles' order back to every language's text field, re-renders the tiles
   (numbers and arrows), refreshes the block preview and marks the entry changed.
-- `openGalleryForBlock(btn)` / `openImageGallery(btn)` - fetch `/dashboard/api/media/modal`, inject into `#modalContainer`, execute inline scripts so `selectDirectory`, `upload`, etc. work.
+- `openGalleryForBlock(btn, url)` / `openImageGallery(btn, url)` - fetch `/dashboard/api/media/modal`, inject into `#modalContainer`, execute inline scripts so `selectDirectory`, `upload`, etc. work. With `url`, the library then opens on that picture (`showMediaItem()`, [media-admin.md](media-admin.md)).
+- A click on a tile's picture calls `openGalleryForBlock()` with its address; the photo picked takes its place. In an open image block, a click on the picture does the same through `openBlockImage(el)`; with no picture yet it opens the plain picker.
+- `freshenReplacedImage` - on `boat-rudder-media-replaced`, reloads that picture wherever the editor shows it: its address doesn't change, so the browser would keep showing the old one.
 
 ### Save functions
 - `saveMeta()` - POSTs `link`, `type`, `enabled` (checkbox), `categories` (multi) to `.../meta`.
@@ -526,7 +528,8 @@ The media picker modal (`/dashboard/api/media/modal`) returns the full
 `dashboard/media/media_epoch3.html` wrapped in `.boat-rudder-modal`. Its inline JS sets selected
 URLs into the target block's text fields (gallery) or the header `image_url` input (header cover).
 For a gallery the picked photos are **appended** after the ones it already has, in the order they
-were picked, skipping any it already has - removing and reordering happen in the block itself.
+were picked, skipping any it already has (or the one picked takes the place of the photo that was
+clicked to open the library) - removing and reordering happen in the block itself.
 `activateScripts(container)` re-executes all `<script>` tags after `innerHTML` injection so that
 `selectDirectory`, `upload`, and other media functions are available.
 

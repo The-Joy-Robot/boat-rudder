@@ -107,6 +107,7 @@ set(SOURCES
     src/modules/entry_index/entry_index.c
     src/utils/related_ids.c
     src/utils/text_excerpt.c
+    src/utils/html_safe.c
     src/modules/language_page/language_page.c
     src/modules/site_page/site_page.c
     src/modules/theme_page/theme_page.c
@@ -258,3 +259,6 @@ add_test(NAME entry_section COMMAND entry_section_test)
 
 add_executable(text_excerpt_test tests/text_excerpt_test.c src/utils/text_excerpt.c)
 add_test(NAME text_excerpt COMMAND text_excerpt_test)
+
+add_executable(html_safe_test tests/html_safe_test.c src/utils/html_safe.c)
+add_test(NAME html_safe COMMAND html_safe_test)

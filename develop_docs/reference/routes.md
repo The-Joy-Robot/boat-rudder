@@ -216,8 +216,8 @@ Guards **S+R** and **Own** on every route except `block-preview` and `translate`
 |---|---|---|---|
 | `POST` | `/dashboard/api/entries/<id>/meta` | `cms_update_entry_meta()` | `{ok}` - fields `link`, `type`, `enabled`, `categories` (repeated). For an author `type` is always forced to `blog` |
 | `POST` | `/dashboard/api/entries/<id>/header` | `cms_update_entry_header()` | `{ok}` - image, date, hide-author, `title_<lang>`, `summary_<lang>`, `author_id` (admin only) |
-| `POST` | `/dashboard/api/entries/<id>/content` | `cms_update_entry_content()` + `cms_upsert_media_gallery()` | `{ok, ids:[…]}` - the block ids, including any minted for blocks sent without one |
-| `POST` | `/dashboard/api/entries/<id>/blocks` | `cms_add_entry_content_block()` | `{ok, block_id, html}` - the new block's editor markup |
+| `POST` | `/dashboard/api/entries/<id>/content` | `cms_update_entry_content()` + `cms_upsert_media_gallery()` | `{ok, ids:[…]}` - the block ids, including any minted for blocks sent without one. `403` when an Autor adds a `generic` block; one already stored is saved as it was |
+| `POST` | `/dashboard/api/entries/<id>/blocks` | `cms_add_entry_content_block()` | `{ok, block_id, html}` - the new block's editor markup. `403` for a `generic` block from an Autor |
 | `POST` | `/dashboard/api/entries/<id>/blocks/<block-id>/delete` | `cms_remove_entry_content_block()` | `{ok}` |
 | `GET` | `/dashboard/api/entries/lookup` | `related_posts_lookup_json()` | `{"ok":true,"items":[{"id","title","date"}]}` - the picker of the related-posts and entry-index blocks: published blog entries by title (`q`) or by id (`ids`), never `exclude`. Guard **S** only |
 | `GET` | `/dashboard/api/session` | `request_csrf_token()` | `{"ok":true,"csrf":"<token>"}` - the session is open, and its CSRF token (guard **S** only: `401` JSON without one). The entry editor polls it and fetches the token again after the writer signs in in another tab |
@@ -231,7 +231,8 @@ Errors are plain text. Detailed in [media-admin.md](media-admin.md).
 
 | Method | Path | Handler | Response |
 |---|---|---|---|
-| `GET` | `/dashboard/api/media/contents` | `cms_get_media_items()` + `media_admin_render_items()` | JSON-wrapped HTML; query `directory`, `start`, `end` (page = `MEDIA_PAGE_SIZE` = 36) |
+| `GET` | `/dashboard/api/media/contents` | `cms_get_media_items()` + `media_admin_render_items()` | JSON-wrapped HTML; query `directory`, `start`, `end` (page = `MEDIA_PAGE_SIZE` = 36), or `q` to search every directory with `cms_search_media_items()` |
+| `GET` | `/dashboard/api/media/item` | `cms_get_media_item_by_url()` + `media_admin_render_items()` | JSON-wrapped HTML, one photo card; query `url` (as stored in entries); `404` not in the library, or another author's |
 | `GET` | `/dashboard/api/media/directory/item` | `media_admin_render_directory_item()` | JSON-wrapped HTML; query `id` |
 | `GET` | `/dashboard/api/media/modal` | `media_admin_modal()` | **HTML** - picker modal, newest uploads first; `?browse=1` (theme customizer) hides *Use selected* |
 | `POST` | `/dashboard/api/media/directory` | `cms_create_media_directory()` + `mkdir` | Field `newpath` (3-60 chars `[A-Za-z0-9_-]`, else `400`); always the caller's own; duplicate name `409` |
@@ -274,4 +275,4 @@ theme's own `assets/` ([themes.md](themes.md#7-theme-uploads-and-wbmp-conversion
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com
