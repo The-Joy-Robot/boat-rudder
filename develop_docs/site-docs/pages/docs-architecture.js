@@ -89,11 +89,12 @@ docPage({ link: "docs-architecture", blocks: [
         "mailer_start(), category_ranking_start()\n" +
         "while (running) sleep(1)\n" +
         "\n" +
-        "category_ranking_stop() -> mailer_stop() -> extensions_stop() -> wap_gateway_stop()\n" +
+        "extensions_stop_begin() -> category_ranking_stop() -> mailer_stop()\n" +
+        "  -> extensions_stop() -> wap_gateway_stop()\n" +
         "  -> server_stop() -> geoip_cleanup() -> translator_cleanup()", ""),
     p(
-        "<code>server_stop()</code> waits up to 3 seconds for TLS connections still in flight. If one is still open after that, the process ends without freeing the memory it uses. All the waits of a shutdown together take 8 seconds at most, under the 10 that systemd allows.",
-        "<code>server_stop()</code> espera hasta 3 segundos a las conexiones TLS en curso. Si alguna sigue abierta después, el proceso termina sin liberar la memoria que esa conexión usa. Todas las esperas del cierre suman 8 segundos como máximo, por debajo de los 10 que permite systemd."),
+        "<code>server_stop()</code> waits up to 3 seconds for TLS connections still in flight. If one is still open after that, the process ends without freeing the memory it uses. All the waits of a shutdown together, the extensions' included, take 8 seconds at most, under the 10 that systemd allows.",
+        "<code>server_stop()</code> espera hasta 3 segundos a las conexiones TLS en curso. Si alguna sigue abierta después, el proceso termina sin liberar la memoria que esa conexión usa. Todas las esperas del cierre, incluida la de las extensiones, suman 8 segundos como máximo, por debajo de los 10 que permite systemd."),
 
     h2("Security, by design", "Seguridad, por diseño"),
     ul([

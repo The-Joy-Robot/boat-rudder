@@ -395,7 +395,7 @@ The systemd service is configured with `Restart=on-failure` - if the process cra
 | `ExecStart` | `/usr/local/bin/boat-rudder/boat-rudder -c …/configs/settings.conf …/html` | Absolute paths into the install directory |
 | `WorkingDirectory` | `/usr/local/bin/boat-rudder` | Templates, `data/` and `ssl/` are resolved relative to it |
 | `User` / `Group` | `root` | Binds ports 80/443 directly. Consider an unprivileged user plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` - see [security.md](security.md#known-gaps) |
-| `KillSignal` / `TimeoutStopSec` / `SendSIGKILL` | `SIGTERM` / `10` / `yes` | Graceful shutdown takes ~1 s, plus up to 8 s of waits in all (mail being sent, open TLS connections, a MongoDB that is down) |
+| `KillSignal` / `TimeoutStopSec` / `SendSIGKILL` | `SIGTERM` / `10` / `yes` | Graceful shutdown takes ~1 s, plus up to 8 s of waits in all (mail being sent, extensions, open TLS connections, a MongoDB that is down) |
 | `Restart` / `RestartSec` | `on-failure` / `5` | |
 | `StandardOutput` / `StandardError` | `append:/var/log/boat-rudder.log` | One log file, rotated by logrotate |
 | `After` / `Wants` | `network-online.target` | |

@@ -39,7 +39,9 @@ Updates page shows them. Changes not released yet go under `## Unreleased
 **Fixed**
 - Stopping the server while MongoDB is down no longer waits for the database (up to 30 s, enough
   for systemd to kill it). Open HTTPS connections get 3 s to finish, instead of 10, and all the
-  waits together 8 s at most.
+  waits together, the extensions' included, 8 s at most.
+- An extension that is running but no longer answers can't block the Extensions page or the
+  server's shutdown any more.
 
 ### Translation
 

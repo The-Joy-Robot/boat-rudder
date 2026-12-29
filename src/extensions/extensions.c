@@ -4,6 +4,7 @@
 #include "../db/cms_extensions.h"
 #include "../utils/config_loader.h"
 #include "../utils/log.h"
+#include "../utils/shutdown.h"
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -54,6 +55,7 @@ static size_t            g_count;
 static pthread_mutex_t   g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t         g_thread;
 static atomic_int        g_running;
+static struct timespec   g_stop_deadline;        // extensions_stop() kills what is left
 static char              g_root[PATH_MAX];       // absolute ./extensions
 static char              g_socket_root[PATH_MAX]; // absolute ./run/extensions
 static atomic_ulong      g_request_seq;
@@ -170,12 +172,14 @@ static int process_alive(pid_t pid) {
     return pid > 0 && (kill(pid, 0) == 0 || errno == EPERM);
 }
 
+// Never blocks: a program that stopped accepting fills its queue (EAGAIN), and
+// waiting for room there would hold g_lock, and the server's shutdown, with it.
 static int socket_answers(const char *path) {
-    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+    int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (fd < 0) return 0;
     struct sockaddr_un addr = { .sun_family = AF_UNIX };
     snprintf(addr.sun_path, sizeof(addr.sun_path), "%s", path);
-    int ok = connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0;
+    int ok = connect(fd, (struct sockaddr *)&addr, sizeof(addr)) == 0 || errno == EAGAIN;
     close(fd);
     return ok;
 }
@@ -423,21 +427,39 @@ int extensions_start(void) {
     return 0;
 }
 
-void extensions_stop(void) {
+void extensions_stop_begin(void) {
     if (!atomic_exchange(&g_running, 0)) return;
-    pthread_join(g_thread, NULL);
+    pthread_join(g_thread, NULL);   // a tick never blocks: 1 s at most
 
     pthread_mutex_lock(&g_lock);
     for (size_t i = 0; i < g_count; i++)
         if (g_ext[i].pid > 0) kill(g_ext[i].pid, SIGTERM);
-    for (int t = 0; t < STOP_GRACE_SECONDS * 10; t++) {
+    pthread_mutex_unlock(&g_lock);
+    g_stop_deadline = shutdown_deadline(STOP_GRACE_SECONDS);
+}
+
+void extensions_stop(void) {
+    if (!g_stop_deadline.tv_sec) return;   // never started
+
+    for (;;) {
         int alive = 0;
+        pthread_mutex_lock(&g_lock);
         for (size_t i = 0; i < g_count; i++) alive |= process_alive(g_ext[i].pid);
-        if (!alive) break;
+        pthread_mutex_unlock(&g_lock);
+        struct timespec now;
+        clock_gettime(CLOCK_REALTIME, &now);
+        if (!alive || now.tv_sec > g_stop_deadline.tv_sec ||
+            (now.tv_sec == g_stop_deadline.tv_sec && now.tv_nsec >= g_stop_deadline.tv_nsec))
+            break;
         usleep(100000);
     }
+
+    pthread_mutex_lock(&g_lock);
     for (size_t i = 0; i < g_count; i++) {
-        if (process_alive(g_ext[i].pid)) kill(g_ext[i].pid, SIGKILL);
+        if (process_alive(g_ext[i].pid)) {
+            LOG_WARN("Extension %s did not stop in time - killed", g_ext[i].info.name);
+            kill(g_ext[i].pid, SIGKILL);
+        }
         g_ext[i].pid = 0;
         unlink(g_ext[i].socket_path);
     }

@@ -292,7 +292,7 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
   logged and the server continues.
 - `server_start()` returns once the listeners are up (the accept loop runs on its own thread),
   so `main()` then sleeps in a 1 s loop until `running == 0`.
-- Shutdown order: `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
+- Shutdown order: `extensions_stop_begin()` → `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
   `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()`.
   The MongoDB pool ends with the process. See [data-flow.md](data-flow.md#7-shutdown).
 
@@ -366,7 +366,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
 - Finds extensions in `extensions/<name>/extension.conf`, keeps which are enabled
   (`cms_extensions.c`, collection `extensions`), and runs a **supervisor thread** that starts the
   program of every enabled one, restarts it with backoff and stops it on disable/shutdown
-  (`extensions_start()`/`extensions_stop()` from `main.c`).
+  (`extensions_start()`, `extensions_stop_begin()`/`extensions_stop()` from `main.c`).
 - `extensions_forward()` sends a `/dashboard/ext/<name>/…` request to the extension's Unix
   socket (`run/extensions/<name>.sock`) with the verified user in `X-BR-*` headers; the router's
   `serve_extension()` turns the answer into a page, a redirect or JSON.

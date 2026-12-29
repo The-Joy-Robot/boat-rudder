@@ -96,7 +96,11 @@ fork again
     }
 end fork
 
-:extensions_stop()\njoin supervisor, SIGTERM extensions\n(SIGKILL after 3 s);
+:extensions_stop_begin()\njoin supervisor, SIGTERM extensions;
+
+:category_ranking_stop(), mailer_stop();
+
+:extensions_stop()\nwait ≤ 3 s since the SIGTERM,\nthen SIGKILL;
 
 :wap_gateway_stop()\njoin gateway thread, close UDP sockets;
 

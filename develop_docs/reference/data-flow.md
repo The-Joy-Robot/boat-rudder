@@ -550,12 +550,14 @@ SIGINT / SIGTERM
 
 main loop exits (≤ 1 s)
   │
+  ├─ extensions_stop_begin()       join the supervisor (≤ 1 s); SIGTERM every extension
+  │
   ├─ category_ranking_stop()       join the ranking thread (≤ 1 s)
   │
   ├─ mailer_stop()                 wake and join the sender thread (≤ 3 s)
   │
   ├─ extensions_stop()
-  │     join the supervisor; SIGTERM every extension, SIGKILL after 3 s; remove sockets
+  │     wait for the extensions (≤ 3 s since the SIGTERM); SIGKILL the rest; remove sockets
   │
   ├─ wap_gateway_stop()
   │     gateway_running = 0; join gateway thread (≤ 500 ms poll timeout); close UDP sockets
@@ -577,8 +579,9 @@ main loop exits (≤ 1 s)
 
 The MongoDB client pool is not destroyed: it ends with the process. `mongoc_client_pool_destroy()`
 would tell the database to end its sessions, which blocks for 30 s when it is down. For the same
-reason the ranking and mail threads and the open connections are waited for with a limit
-(`utils/shutdown.c`), and 8 s for all of them together: they may be waiting for the database. A message cut off mid-send is requeued at the next start.
+reason the ranking and mail threads and the open connections are waited for with a limit: they may
+be waiting for the database. The extensions' 3 s run at the same time as the mail thread's, and
+all these waits together take 8 s at most (`utils/shutdown.c`). A message cut off mid-send is requeued at the next start.
 
 Detached connection threads are not joined; on a plain-HTTP-only server nothing waits for them.
 The systemd unit allows 10 s (`TimeoutStopSec=10`) before `SIGKILL`: the 8 s limit, after the

@@ -47,7 +47,11 @@ typedef struct {
 // Returns 0, or -1 if the supervisor could not start.
 int extensions_start(void);
 
-// Stops every extension process (SIGTERM, then SIGKILL) and the supervisor.
+// Stopping, in two calls so that main() can stop other things meanwhile: the
+// first ends the supervisor and sends SIGTERM to every extension process, the
+// second waits for them, up to 3 s after that signal and within the shutdown's
+// common limit (utils/shutdown.h), and kills the ones left.
+void extensions_stop_begin(void);
 void extensions_stop(void);
 
 // Re-reads ./extensions/: picks up extensions installed since, drops the

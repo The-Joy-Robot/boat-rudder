@@ -217,6 +217,7 @@ int main(int argc, char *argv[]) {
 
     LOG_INFO("Shutting down...");
     shutdown_begin();
+    extensions_stop_begin();   // they finish while the threads below are waited for
     category_ranking_stop();
     mailer_stop();
     extensions_stop();
