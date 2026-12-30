@@ -44,7 +44,7 @@ docPage({ link: "docs-add-route", blocks: [
     ], [
         "Plantillas: html/templates/dashboard/notes/page_epoch3.html. Una pantalla del panel solo necesita la época 3; una página pública necesita una por época, de -1 a 3.",
         "Nada de marcado en C: cada etiqueta, clase y ruta de recurso vive en una plantilla. Una variante es otra plantilla, no un if alrededor de una cadena.",
-        "Escapá lo que escribió un usuario: html_encode(dst, src, tamaño) en un búfer antes de que llegue a un %s.",
+        "Escapa lo que escribió un usuario: html_encode(dst, src, tamaño) en un búfer antes de que llegue a un %s.",
         "Compilación: agrega el archivo .c a la lista de fuentes en CMakeLists.txt, junto a los otros módulos.",
     ]),
 
@@ -145,7 +145,7 @@ docPage({ link: "docs-add-route", blocks: [
         ["JSON for the editor or an AJAX call", "build_json_response() / build_json_response_status()"],
         ["A plain-text answer, last resort", "send_simple()"],
     ], [
-        ["Necesitas", "Llamá a"],
+        ["Necesitas", "Llama a"],
         ["Una página de error en la época del visitante", "send_error_response(ctx, 404, \"404 Not Found\", epoch)"],
         ["Una redirección con un cuerpo mínimo que los navegadores antiguos puedan seguir", "build_redirect_response(ruta, \"\", epoch)"],
         ["JSON para el editor o una llamada AJAX", "build_json_response() / build_json_response_status()"],

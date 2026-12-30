@@ -68,19 +68,19 @@ docPage({ link: "docs-block-types", blocks: [
     p(
         "One picture, at 100, 50 or 30 percent of the column, aligned left, center or right - or floated, so the following text wraps around it. Write a caption: it is shown under the picture and is what text browsers and WAP phones get instead.",
         "Una imagen, al 100, 50 o 30 por ciento de la columna, alineada a la izquierda, al centro o a la derecha, o flotante, para que el texto siguiente la rodee. Escribe un pie: se muestra debajo de la imagen y es lo que reciben en su lugar los navegadores de texto y los teléfonos WAP."),
-    imageRaw("guide-editor-settings", 30, "float-right"),
+    imageRaw("icon-docs-media", 30, "float-left"),
     p(
-        "This paragraph wraps around the picture on its right, which uses <em>Float right</em> at 30 percent. On browsers too old to float pictures, it simply comes after it.",
-        "Este párrafo rodea la imagen de su derecha, que usa <em>Float right</em> al 30 por ciento. En los navegadores demasiado viejos para hacer flotar imágenes, simplemente queda debajo."),
+        "This paragraph wraps around the picture on its left, which uses <em>Float left</em> at 30 percent. On browsers too old to float pictures, it simply comes after it.",
+        "Este párrafo rodea la imagen de su izquierda, que usa <em>Float left</em> al 30 por ciento. En los navegadores demasiado viejos para hacer flotar imágenes, simplemente queda debajo."),
     p(
         "Upload the picture at its normal size: Boat Rudder makes the smaller versions and the GIFs that old browsers need. See " + a("/page/docs-media", "Media library and galleries") + ".",
         "Sube la imagen en su tamaño normal: Boat Rudder genera las versiones chicas y los GIF que necesitan los navegadores antiguos. Ver " + a("/page/docs-media", "Biblioteca de medios y galerías") + "."),
 
     h2("Gallery", "Gallery"),
     p(
-        "Several pictures in a grid; a click opens one large and lets the reader step through them. In the editor, + Add photos picks them from the media library; drag the tiles, or use their arrows, to reorder them.",
-        "Varias imágenes en una cuadrícula; un clic abre una en grande y permite recorrerlas. En el editor, + Add photos las elige de la biblioteca de medios; arrastra los mosaicos, o usa sus flechas, para ordenarlas."),
-    gallery(["guide-epoch-3", "guide-epoch-2", "guide-epoch-1", "guide-epoch-0"]),
+        "Several pictures in a grid; a click opens one large and lets the reader step through them. In the editor, + Add photos picks them from the media library; drag the tiles, or use their arrows, to reorder them. A click on a picture opens the library with it selected, to edit it or put another one in its place.",
+        "Varias imágenes en una cuadrícula; un clic abre una en grande y permite recorrerlas. En el editor, + Add photos las elige de la biblioteca de medios; arrastra los mosaicos, o usa sus flechas, para ordenarlas. Un clic en una imagen abre la biblioteca con ella seleccionada, para editarla o poner otra en su lugar."),
+    gallery(["guide-epoch-3", "ie5-win95-epoch2", "ie2-win311-epoch1", "cello-win311-epoch0", "neomar-palm-epoch-1"]),
     note(
         "Old browsers get a gallery page with one picture at a time; text browsers and WAP phones, a QR code to open it on a phone.",
         "Los navegadores antiguos reciben una página de galería con una imagen por vez; los de texto y los teléfonos WAP, un código QR para abrirla en el teléfono."),
@@ -134,16 +134,16 @@ docPage({ link: "docs-block-types", blocks: [
 
     h2("Generic HTML", "Generic HTML"),
     p(
-        "Raw HTML, for the rare case no other block covers. It is sent as written, so it is up to you that old browsers can read it; prefer the other blocks.",
-        "HTML crudo, para el caso raro que ningún otro bloque cubre. Se envía tal como está escrito, así que depende de ti que los navegadores antiguos puedan leerlo; prefiere los otros bloques."),
+        "Raw HTML, for the rare case no other block covers. It is sent as written, so it is up to you that old browsers can read it; prefer the other blocks. Only an Administrator can add or change one: raw HTML can run scripts. In an Author's entry, one that was already there keeps only its formatting.",
+        "HTML crudo, para el caso raro que ningún otro bloque cubre. Se envía tal como está escrito, así que depende de ti que los navegadores antiguos puedan leerlo; prefiere los otros bloques. Solo un Administrador puede agregar o cambiar uno: el HTML crudo puede ejecutar scripts. En una entrada de un Autor, uno que ya estaba conserva solo su formato."),
     generic(
         "<p><strong>Raw HTML.</strong> This line is a Generic HTML block.</p>",
         "<p><strong>HTML crudo.</strong> Esta línea es un bloque Generic HTML.</p>"),
 
     h2("Table", "Table"),
     p(
-        "Rows and columns, edited as a grid of cells; the first row can be a header. Tables work on every epoch, down to text browsers, which draw them with characters.",
-        "Filas y columnas, editadas como una cuadrícula de celdas; la primera fila puede ser un encabezado. Las tablas funcionan en todas las épocas, hasta en los navegadores de texto, que las dibujan con caracteres."),
+        "Rows and columns, edited as a grid of cells; the first row can be a header. Tables work on every epoch, down to text browsers, which draw them with characters. Cells hold plain text: HTML typed in one is shown as written.",
+        "Filas y columnas, editadas como una cuadrícula de celdas; la primera fila puede ser un encabezado. Las tablas funcionan en todas las épocas, hasta en los navegadores de texto, que las dibujan con caracteres. Las celdas contienen texto sin formato: el HTML escrito en una se muestra tal cual."),
     table([
         ["Epoch", "Example browser"],
         ["3", "Firefox"],

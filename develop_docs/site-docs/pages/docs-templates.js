@@ -127,7 +127,7 @@ docPage({ link: "docs-templates", blocks: [
         "Optionally add default colors to THEME_DEFAULTS in src/db/cms_themes.c; without them the theme starts from dark's palette.",
     ], [
         "Copia uno: cp -r html/themes/dark html/themes/<clave>; la clave es un slug en minúsculas, usado en URLs, en la cookie y en la base.",
-        "Reemplazá /themes/dark/ por /themes/<clave>/ en sus plantillas: enlazan su propia hoja de estilos y sus recursos por ruta absoluta.",
+        "Reemplaza /themes/dark/ por /themes/<clave>/ en sus plantillas: enlazan su propia hoja de estilos y sus recursos por ruta absoluta.",
         "Conserva todos los marcadores y los %s de cada fragmento, en orden.",
         "Borra todo archivo que no cambies, salvo los exclusivos del tema (layout, menú, banner, secciones de la portada, menú de categorías, portada): esos no tienen copia compartida.",
         "Opcionalmente, agrega colores por defecto a THEME_DEFAULTS en src/db/cms_themes.c; sin ellos el tema parte de la paleta de dark.",

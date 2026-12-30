@@ -5,6 +5,7 @@
 #include "../../db/cms_entries_admin.h"
 #include "../../db/cms_languages.h"
 #include "../../db/cms_site_settings.h"
+#include "../../db/cms_users_admin.h"
 #include <stddef.h>
 
 // Renders the full /dashboard/entries/<id>/edit page content (everything
@@ -17,10 +18,13 @@
 // language tabs, header fields and the EDITOR_LANGS JS array). `translate`
 // sets the Translate button (none with no provider): its provider and, for
 // a local translator, the address and key the browser calls it with - never
-// the Azure key.
+// the Azure key. `users` is the team (cms_get_users()) the author can be
+// changed to - only those who write entries are offered - or NULL to show the
+// author's name read-only (anyone but an Administrador).
 char *entry_editor_page(int epoch, const CmsEntryEdit *entry,
                          const CmsCategoryItem *categories, size_t category_count,
                          const CmsLanguageItem *langs, size_t lang_count,
-                         const CmsTranslateSettings *translate);
+                         const CmsTranslateSettings *translate,
+                         const CmsUserAdminItem *users, size_t user_count);
 
 #endif // ENTRY_EDITOR_H

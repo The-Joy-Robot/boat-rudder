@@ -51,13 +51,15 @@ schemas are summarized in [data-model.md](data-model.md#media).
 
 | Function | Operation |
 |---|---|
-| `cms_get_media_directories(&dirs, &count)` | Find all dirs, sorted by `_id` asc |
+| `cms_get_media_directories(author_id, &dirs, &count)` | Find all dirs (or one author's), sorted by `_id` desc: the last one created first |
 | `cms_get_media_directory_by_id(id_hex, &dir)` | Find one dir |
 | `cms_get_media_directory_by_name(name, author_id, &dir)` | Find one author's dir by exact name - used for the per-author `default` directory |
 | `cms_create_media_directory(name, parent, author_id, out_id)` | Insert dir |
 | `cms_rename_media_directory(id_hex, new_name)` | `$set` name |
 | `cms_delete_media_directory(id_hex)` | Delete dir record |
-| `cms_get_media_items(dir_id, skip, limit, &items, &count)` | Aggregation: `$lookup` author + dir, `$match` by `dir_id`, sort by `_id` desc, skip/limit |
+| `cms_get_media_items(dir_id, author_id, skip, limit, &items, &count)` | One directory's items, or every directory's when `dir_id` is empty; newest first, skip/limit |
+| `cms_search_media_items(query, author_id, skip, limit, &items, &count)` | Items whose name, or whose directory's, contains every word of `query` (any case, any order, at most `MEDIA_SEARCH_WORDS` = 8 words, matched literally); newest first |
+| `cms_get_media_item_by_url(url, author_id, &item)` | The item behind a picture address stored in an entry (`/content/posts/<username>/<directory>/<name>`, no size suffix); `false` if it isn't in the library or belongs to another author than `author_id` |
 | `cms_get_media_item_by_id(id_hex, &item)` | One item with author username and directory name/parent, to locate its files before delete/move |
 | `cms_insert_media(filename, author_id, dir_id, out_id)` | Insert media record |
 | `cms_delete_media(id_hex)` | Delete media record |
@@ -65,10 +67,12 @@ schemas are summarized in [data-model.md](data-model.md#media).
 | `cms_upsert_media_gallery(gallery_id, entry_id, urls_csv, out_id)` | Create or update gallery document |
 | `cms_get_media_gallery(id_hex, &gallery)` | Read one gallery document |
 
-`cms_get_media_items()` and `cms_get_media_item_by_id()` use a MongoDB aggregation pipeline:
-`$lookup` users (`author_id` → `username` derived from `email` prefix), `$lookup`
-media_directories (`dir_id` → `name`), `$match` by `dir_id`/`_id` (if specified),
-`$sort { _id: -1 }`, `$skip`/`$limit`. They run through `mongodb_manager_aggregate()`, not
+In these functions `author_id` limits the result to one author; `NULL` means everyone's.
+
+The functions that return items share one MongoDB aggregation pipeline (`find_media_items()`):
+`$match`, `$sort { _id: -1 }`, `$skip`/`$limit`, and only then, for the items of that page,
+`$lookup` users (`author_id` → `username` derived from `email` prefix) and `$lookup`
+media_directories (`dir_id` → `name`). They run through `mongodb_manager_aggregate()`, not
 `mongoc_collection_aggregate()`, which is broken in libmongoc 1.30.4-1+deb13u3 (see
 [data-model.md](data-model.md#known-driver-issue)).
 
@@ -107,7 +111,8 @@ user's** username and the directory name sent by the client.
 
 ## 3. Image optimizer (`scripts/image-optimizer.sh`)
 
-Runs after each upload via `popen()`. Requires `imagemagick` (magick), `jpegoptim`, `gifsicle`.
+Runs after each upload and each edit (section 9) via `popen()`; an edit adds the format, `gif` or `jpg`, so the
+file names stay. Requires `imagemagick` (magick), `jpegoptim`, `gifsicle`.
 
 For each uploaded image, generates 5 variants and deletes the original:
 
@@ -151,8 +156,9 @@ Shared (theme-agnostic) since the split between `html/templates/` and `html/them
 | `media_epoch3.html` | 2 | Full page: `%s` = dirs HTML, `%s` = items HTML. Contains all inline JS. |
 | `media-directory-container_epoch3.html` | 1 | `<ul>` wrapper for directory list items |
 | `media-directory_epoch3.html` | 13 | `<li>` with hidden inputs (id × 3, name × 4, parent, author name, author id), and after the name the owner (`owner_label`: `<span class="boat-rudder-media__dir-owner">(Me)</span>` or the owner's name, HTML-encoded; empty for an Autor). Supports inline rename (hidden input shown on rename action). |
-| `item-photo_epoch3.html` | 8 | Photo card: `%s` = id (×3), thumb path, name, id (×2), content path |
+| `item-photo_epoch3.html` | 10 | Photo card: `%s` = id, directory id (`data-dir-id`), thumb path, name, directory name (shown in search results), id (×4), content path |
 | `media-modal_epoch3.html` | 1 | Modal wrapper: `%s` = media page HTML |
+| `image-editor_epoch3.html` | 1 | The image editor's `<dialog>`: `%s` = `cutout_provider`. Rendered into `media_epoch3.html` |
 
 ---
 
@@ -163,6 +169,7 @@ All functions are declared on `window` so they remain available after `activateS
 **Directory management**:
 - `newDirectoryBtnHandler()` - appends a text input to the directory list; `createNewDirectory()` POSTs on blur.
 - `selectDirectory(id)` - sets `#media-directory-selected`, clears the grid, loads page 1.
+- The list is newest first, so a directory just created is inserted at the top.
 - `renameDirectoryBtnHandler()` / `renameDirectory()` - toggle label/input; POSTs `id` + `newname` on blur.
 - `deleteDirectoryBtnHandler()` / `deleteDirectory(id)` - confirm + POST `id` (only empty directories are deleted).
 - Errors from these and the bulk actions are shown with `alert()` using the server's plain-text
@@ -188,6 +195,25 @@ All functions are declared on `window` so they remain available after `activateS
   the bottom. Page size is `MEDIA_PAGE = 36` in the template, kept in step with the server's
   `MEDIA_PAGE_SIZE` (`cms_media.h`). With no directory selected (the picker's initial state) the
   grid pages through the newest uploads across every directory.
+- `window.boatRudderMediaGeneration` goes up each time the grid starts over (another directory, a
+  search); an answer that arrives for an earlier generation is dropped.
+
+**Search** (`#media-search`, in the grid's toolbar):
+- `runMediaSearch()` runs 250 ms after the last keystroke and loads
+  `/dashboard/api/media/contents?q=...`, paged by the same infinite scroll. It covers every
+  directory the account can see, so none is marked while it lasts and each card shows its
+  directory's name.
+- `clearMediaSearch()` - empties the box, for Escape; picking a directory also ends the search. An empty box
+  goes back to the directory that was open before (`dirBeforeSearch`), which is also where
+  uploads made during a search go.
+
+**Opening on a picture** (from the entry editor):
+- `showMediaItem(url)` - GETs `/dashboard/api/media/item?url=`, selects the picture's directory and
+  then the picture. If the picture isn't in the directory's first page, the card the server
+  returned is placed at the top of the grid. A picture that is not in the library (`404`: deleted,
+  external, another author's) shows a notice for 6 seconds over the usual grid.
+- After an edit, the replaced picture or the new copy stays selected, and a replacement
+  dispatches `boat-rudder-media-replaced` on `document` (`detail.url`) for the entry editor.
 
 **Upload**:
 - `upload()` - iterates selected files (JPEG, PNG, GIF, WebP only; the server re-checks), XHR POST to `/dashboard/api/media/upload` with progress bar per file; reloads directory on completion.
@@ -215,9 +241,11 @@ a grid reload and on load; it also closes an open *Move to…* list once the sel
   - `header` type: `#headerImageUrl` input + header image preview
   - `image-block` type: `setBlockImage()` on `window._galleryTargetBlock` - the picture of the
     language being edited ([entry-editor.md](entry-editor.md#type-specific-controls))
-  - `gallery-block` type: all lang text fields + calls `renderGalleryThumbs()`
+  - `gallery-block` type: all lang text fields + calls `renderGalleryThumbs()`. The photos are
+    added after the ones it has; if the library was opened by clicking one of them
+    (`window._galleryTargetUrl`), only one can be picked and it takes that one's place
   - Closes the modal.
-- Escape, in this order: closes the directory drawer if it is open; else clears the selection;
+- Escape, in this order: closes the directory drawer if it is open; else clears the search, from its box; else clears the selection;
   else - nothing selected - closes the picker modal, like its ×, and stops there, so the entry
   editor doesn't also close the block it was opened for. Not while typing in one of its fields
   (a new directory's name). On `/dashboard/media`, no modal, it only clears the selection.
@@ -243,7 +271,8 @@ the filesystem. See [security.md](security.md#media-ownership).
 | Route | Method | Behavior |
 |---|---|---|
 | `GET /dashboard/media` | GET | Full media admin page via `buildPageWebSite()` |
-| `GET /dashboard/api/media/contents` | GET | Paginated photo grid HTML (`?directory=<id>&start=N&end=M`) |
+| `GET /dashboard/api/media/contents` | GET | Paginated photo grid HTML (`?directory=<id>&start=N&end=M`); `?q=<words>` searches every directory instead |
+| `GET /dashboard/api/media/item` | GET | The photo card of the picture at `?url=` (an address as entries store it), JSON-wrapped. `404` if it isn't in the library or the caller can't see it |
 | `GET /dashboard/api/media/directory/item` | GET | One directory `<li>` (`?id=`), JSON-wrapped |
 | `GET /dashboard/api/media/modal` | GET | Media picker modal HTML (raw, no page shell) |
 | `POST /dashboard/api/media/directory` | POST | `newpath` (3-60 `[A-Za-z0-9_-]`) → dir on disk + DB, owned by the caller. `409` if the caller already has one with that name. Returns rendered `<li>` HTML. |
@@ -252,6 +281,8 @@ the filesystem. See [security.md](security.md#media-ownership).
 | `POST /dashboard/api/media/delete` | POST | `ids` → unlink every variant (plus the base-name symlink older uploads have) + delete records, for the items the caller may manage. `403` if none, `500` if every allowed id failed, else `200` |
 | `POST /dashboard/api/media/move` | POST | `ids`, `dest_dir` → rename every variant + `$set dir_id`. `400` unknown destination, `403` destination or items not the caller's, or items of a different author than the destination |
 | `POST /dashboard/api/media/upload` | POST | Multipart `file` + `media-directory-selected`; no/unknown directory → `default`, another author's → `403`. JPEG/PNG/GIF/WebP by magic bytes, else `415`; the file is stored under its real format's extension (`photo.jpg` holding a WebP → `photo.webp`). The name is sanitized (`media_sanitize_upload_name()`: spaces and dots before the extension → `_`, anything outside `[A-Za-z0-9_-]` dropped, empty → `image`) and made unique in its directory (`media_unique_name()`: `photo_2`, `photo_3`...; `photo.png` and `photo.jpg` count as the same name, since they'd share their variants). Optimizer, DB insert; if the optimizer reports no output the upload is deleted (`415`). Returns `{"ok":true,"filename":"...","dir_id":"..."}`. |
+| `POST /dashboard/api/media/edit` | POST | Multipart `id`, `mode` (`replace` / `copy`), `file` - see section 9. `404` unknown item, `403` not the caller's, `415` not an image, `409` a `replace` of an item that isn't `.jpg`/`.gif`. Returns `{"ok":true,"name":"..."}` |
+| `POST /dashboard/api/media/cutout` | POST | Body: a JPEG. Returns the PNG `background_remove()` gets for it, or `502` with the reason as text |
 | `GET /gallery/<id>` | GET | **Public** (no session). Epoch 3: thumbnail grid page. Epochs 1-2: paginated viewer with prev/next + thumbnails. Epochs -1/0: QR code to the gallery. |
 
 ---
@@ -274,3 +305,47 @@ Every epoch's page has a "Back to <entry title>" link to the entry the gallery b
 (`media_galleries.entry_id`, `cms_get_entry_backlink()`), falling back to `history.back()`.
 
 All epochs use `cms_get_media_gallery(id_hex, &gallery)` to read the URL array from MongoDB.
+
+---
+
+## 9. Image editor
+
+*Edit image*, enabled with exactly one picture selected, opens a full-window `<dialog>`
+(`image-editor_epoch3.html`) driven by `html/assets/js/image-editor.js`, which the page loads on
+first use, after checking the server for a newer one (browsers may keep static files for an hour). It works on `/dashboard/media` and inside the pickers. Everything but saving and
+finding a background happens in the browser, on a canvas.
+
+**Operations.** An edit is a list of operations over the original `_full` picture, in its own
+pixels: `crop`, `rotate`, `flip`, `stroke`, `text`, `blur`, `solid`, `color`, `cutout`. A new one is
+applied to the canvas; undo goes back to the previous list and applies it from the original.
+
+| Tool | Notes |
+|---|---|
+| Crop | Drag, then move it or its 8 handles, set a proportion or type X/Y/width/height; arrows nudge it (Shift: 10 px). Enter, a double click or *Crop* applies |
+| Blur | Each dragged area is replaced with the average colors of a few large cells, spread smoothly (`blurArea()`). Unlike a gaussian blur it can't be reversed: the detail is gone. *Strong* leaves 2 cells across the area's short side, *Medium* 5, *Light* 12 (still readable on a single line of text). Or a solid color |
+| Pencil, Highlighter | Shift while dragging: a straight line from where it was pressed. Shift+click: a line from the end of the last stroke. Ctrl+Shift: steps of 15 degrees. *Straight lines* does it without a keyboard. The highlighter multiplies, so what is under it stays readable |
+| Text | A click opens a textarea over that spot, styled as the result (`placeText()`). Dragging a text moves it, typed or applied; a click on an applied one edits it, in its place in the list (`textAt()`; not one from before a crop or a rotation, unless that is undone). Sans serif, serif or monospace, size, color, bold and an optional background box. Ctrl+Enter, a click outside, *Apply*, another tool or saving draws it (`drawText()`), Escape drops it. Lines break only where Enter was pressed |
+| Rotate | 90 degrees either way, mirror, upside down |
+| Color | Brightness, contrast, saturation: previewed with a CSS filter, applied with the same math |
+| Background | Sends a copy of up to 1600 px to `/dashboard/api/media/cutout` and uses only the transparency of the answer, stretched over the full-size picture. The background becomes a color: photos are stored as JPEG, which has no transparency |
+
+**Saving** (`media_edit()`, `media_store_edit()` in `http_router.c`). The browser sends a JPEG, or
+a PNG for a `.gif` item, under the 10 MB body limit. The optimizer runs in a temporary directory
+beside the item's, with the item's own format; the five variants are moved into place only once
+all exist, so a failure leaves the item untouched.
+- *Replace original* writes over the item's variants: same name, same URL, so every entry that
+  shows it shows the result. The previous picture is gone. The library page adds `?v=` to that
+  picture's URLs and refreshes the editor's own browser cache. A visitor who had already seen the
+  picture may keep the previous one for up to an hour (`max-age=3600`, `static_file_server.c`).
+- *Save a copy* adds `<name>_edited` to the same directory, with the same owner. **The original
+  stays published at its URL**: to hide private data, replace it.
+
+An animated GIF keeps only its first frame; the editor says so when it opens one.
+
+**Background removal** (`src/utils/background_remover.c`) is off until an Administrador picks a
+provider in `/dashboard/settings#background-removal`. The server makes the call:
+- `rembg`: `POST <address>/api/remove`, field `file`, to a
+  [rembg](https://github.com/danielgatis/rembg) server (`rembg s`, port 7000 by default). Free and
+  self-hosted. Its first use downloads a model, hence the 120 s limit.
+- `removebg`: remove.bg's API with the stored key, always at its free `preview` size (0.25
+  megapixels). The picture leaves the site.

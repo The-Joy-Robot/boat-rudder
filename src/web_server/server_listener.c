@@ -4,6 +4,7 @@
 #include "../utils/config_loader.h"
 #include "../utils/http_utils.h"
 #include "../utils/log.h"
+#include "../utils/shutdown.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <pthread.h>
@@ -19,6 +20,8 @@
 
 static int           server_fd_http  = -1;
 static int           server_fd_https = -1;
+#define DRAIN_TIMEOUT_SECS 3   // for open connections, when the server stops
+
 static SSL_CTX      *ssl_ctx         = NULL;
 static _Atomic int   running         = 1;
 
@@ -50,7 +53,8 @@ void unregister_connection(void) {
 typedef struct {
     unsigned char ip[16];
     int       used;
-    time_t    last_conn;
+    time_t    window_start;   // first connection counted in `count`
+    time_t    last_conn;      // for the LRU eviction and the cleanup
     time_t    last_rejected;
     int       count;
     int       blocked;
@@ -63,6 +67,14 @@ typedef struct {
 static ip_entry_t     *ip_table = NULL;
 static pthread_mutex_t ip_table_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+// Seconds of a clock that never jumps, unlike time(): setting the system's
+// clock back would otherwise keep a window or a block open for that long.
+static time_t limiter_now(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return ts.tv_sec;
+}
+
 static void ipv4_key(struct in_addr addr, unsigned char key[16]) {
     memset(key, 0, 10);
     key[10] = 0xFF;
@@ -70,8 +82,11 @@ static void ipv4_key(struct in_addr addr, unsigned char key[16]) {
     memcpy(key + 12, &addr.s_addr, 4);
 }
 
+// Counts one connection. The window starts at the first connection counted and
+// ends ddos_rate_window_secs later however many follow, so somebody who keeps
+// browsing is never added up over more than one window.
 static int too_many_connections(const unsigned char key[16], const char *ip_text) {
-    time_t now = time(NULL);
+    time_t now = limiter_now();
 
     pthread_mutex_lock(&ip_table_mutex);
 
@@ -89,9 +104,9 @@ static int too_many_connections(const unsigned char key[16], const char *ip_text
             }
         }
 
-        if ((now - e->last_conn) < ddos_rate_window_secs) {
+        e->last_conn = now;
+        if ((now - e->window_start) < ddos_rate_window_secs) {
             e->count++;
-            e->last_conn = now;
             if (e->count > ddos_rate_limit) {
                 e->blocked      = 1;
                 e->last_rejected = now;
@@ -103,13 +118,13 @@ static int too_many_connections(const unsigned char key[16], const char *ip_text
             return 0;
         }
 
-        e->count     = 1;
-        e->last_conn = now;
+        e->count        = 1;
+        e->window_start = now;
         pthread_mutex_unlock(&ip_table_mutex);
         return 0;
     }
 
-    ip_entry_t fresh = { .used = 1, .count = 1, .last_conn = now };
+    ip_entry_t fresh = { .used = 1, .count = 1, .window_start = now, .last_conn = now };
     memcpy(fresh.ip, key, 16);
 
     // New IP - find an empty slot first
@@ -187,7 +202,7 @@ static void *ip_table_cleanup_thread(void *arg) {
 
         if (!atomic_load(&cleanup_running)) break;
 
-        time_t now = time(NULL);
+        time_t now = limiter_now();
         int    freed = 0;
 
         pthread_mutex_lock(&ip_table_mutex);
@@ -458,26 +473,16 @@ void server_stop(void) {
         accept_thread_started = 0;
     }
 
+    // Let the responses under way finish; a request waiting for a database
+    // that is down, or a client that stalls, doesn't hold the shutdown.
+    pthread_mutex_lock(&conn_mutex);
     if (ssl_ctx) {
-        // Wait for active threads to finish using ssl_ctx (bounded by socket timeout = 5 s).
-        // Prevents use-after-free when server_stop() races with in-flight TLS handshakes.
-        struct timespec deadline;
-        clock_gettime(CLOCK_REALTIME, &deadline);
-        deadline.tv_sec += 10;
-
-        pthread_mutex_lock(&conn_mutex);
-        while (active_connections > 0) {
-            if (pthread_cond_timedwait(&conn_cond, &conn_mutex, &deadline) == ETIMEDOUT) {
-                LOG_WARN("server_stop: timeout waiting for %d connection(s) to close",
-                         active_connections);
-                break;
-            }
-        }
-        pthread_mutex_unlock(&conn_mutex);
-
-        tls_free_context(ssl_ctx);
-        ssl_ctx = NULL;
+        struct timespec deadline = shutdown_deadline(DRAIN_TIMEOUT_SECS);
+        while (active_connections > 0 &&
+               pthread_cond_timedwait(&conn_cond, &conn_mutex, &deadline) != ETIMEDOUT) {}
     }
+    int left = active_connections;
+    pthread_mutex_unlock(&conn_mutex);
 
     if (cleanup_thread_started) {
         atomic_store(&cleanup_running, 0);
@@ -488,6 +493,16 @@ void server_stop(void) {
         cleanup_thread_started = 0;
     }
 
+    if (left > 0) {
+        // Their threads still use the TLS library and the IP table: both end
+        // with the process.
+        LOG_WARN("server_stop: not waiting for %d connection(s) still open", left);
+        shutdown_abandon();
+        return;
+    }
+
+    tls_free_context(ssl_ctx);
+    ssl_ctx = NULL;
     free(ip_table);
     ip_table = NULL;
 }

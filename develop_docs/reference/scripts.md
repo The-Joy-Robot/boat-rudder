@@ -395,7 +395,7 @@ The systemd service is configured with `Restart=on-failure` - if the process cra
 | `ExecStart` | `/usr/local/bin/boat-rudder/boat-rudder -c …/configs/settings.conf …/html` | Absolute paths into the install directory |
 | `WorkingDirectory` | `/usr/local/bin/boat-rudder` | Templates, `data/` and `ssl/` are resolved relative to it |
 | `User` / `Group` | `root` | Binds ports 80/443 directly. Consider an unprivileged user plus `AmbientCapabilities=CAP_NET_BIND_SERVICE` - see [security.md](security.md#known-gaps) |
-| `KillSignal` / `TimeoutStopSec` / `SendSIGKILL` | `SIGTERM` / `10` / `yes` | Graceful shutdown takes ≤ ~1 s plus up to 10 s draining TLS connections |
+| `KillSignal` / `TimeoutStopSec` / `SendSIGKILL` | `SIGTERM` / `10` / `yes` | Graceful shutdown takes ~1 s, plus up to 8 s of waits in all (mail being sent, extensions, open TLS connections, a MongoDB that is down) |
 | `Restart` / `RestartSec` | `on-failure` / `5` | |
 | `StandardOutput` / `StandardError` | `append:/var/log/boat-rudder.log` | One log file, rotated by logrotate |
 | `After` / `Wants` | `network-online.target` | |
@@ -432,7 +432,7 @@ These scripts are not meant to be called directly but can be if needed. All of t
 | `scripts/create_local_cert.sh` | `createcert` | `./scripts/create_local_cert.sh` |
 | `scripts/install.sh` | `install` | `sudo ./scripts/install.sh [--dir <path>]` - see [`install`](#install) |
 | `scripts/uninstall.sh` | `uninstall` | `sudo ./scripts/uninstall.sh` |
-| `scripts/image-optimizer.sh` | the server, via `popen()` on every media upload | `./scripts/image-optimizer.sh <in_dir> <out_dir> [file]` |
+| `scripts/image-optimizer.sh` | the server, via `popen()` on every media upload and edit | `./scripts/image-optimizer.sh <in_dir> <out_dir> [file [gif\|jpg]]` |
 | `scripts/manifest.sh` | `install` (`create`); manual on a host (`adopt`, `verify`) | `./scripts/manifest.sh create\|adopt\|verify …` |
 | `scripts/boat-rudder-update` | nothing (manual, on an installed host) | `sudo boat-rudder-update status\|check\|install\|rollback\|history` |
 | `scripts/release.sh` | nothing (manual, by the maintainer) | `./scripts/release.sh <version> [--key <file>] [--publish]` |
@@ -669,4 +669,4 @@ xcode-select --install
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

@@ -334,6 +334,10 @@ sent_at, last_error}`; index `{status, next_attempt_at}`. See [comments.md](comm
 - `entries.comments_closed` (bool) - no new comments on that blog entry.
 - `site_settings.comments_enabled` (bool) - comments on/off for the site.
 - `site_settings.secret` (64 hex) - the site's HMAC key (`cms_get_site_secret()`), generated once.
+- `site_settings.cutout_provider` (`""` off, `"rembg"`, `"removebg"`), `cutout_rembg_url` (absent means
+  `http://localhost:7000`), `cutout_removebg_key` - the image editor's background removal
+  ([media-admin.md](media-admin.md#9-image-editor)). The key is stored as it is and never shown
+  again, only its last four characters.
 - `site_settings.translate_provider` (`""` off, `"azure"`, `"local"`), `translate_azure_key`,
   `translate_azure_region` (`""` for a global resource), `translate_local_url` (absent means
   `http://localhost:5000`), `translate_local_key` - the entry editor's *Translate* button
@@ -497,4 +501,4 @@ directly and wraps the reply in a cursor. Today its callers are the two media li
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

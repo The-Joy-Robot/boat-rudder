@@ -52,6 +52,14 @@ ADMIN -> ROUTER : GET /dashboard
 ROUTER -> REG : extensions_admin_nav()
 ROUTER --> ADMIN : menu with an "Extensions" group:\nlink to /dashboard/ext/<name><nav path>
 
+== Update / restart ==
+DEV -> DEV : make install (new version)
+ADMIN -> ROUTER : POST .../<name>/restart
+ROUTER -> REG : extensions_restart(name)
+REG -> REG : rescan, restart = 1\nstate = Stopping
+SUP -> EXT : SIGTERM (SIGKILL after 3 s)
+SUP -> EXT : fork() + execve() of the installed version
+
 == Disable ==
 ADMIN -> ROUTER : POST .../<name>/disable
 ROUTER -> REG : extensions_set_enabled(name, 0)

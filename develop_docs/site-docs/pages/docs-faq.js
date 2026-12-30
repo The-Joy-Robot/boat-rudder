@@ -49,7 +49,7 @@ docPage({ link: "docs-faq", blocks: [
     h3("\"The dashboard needs a more recent browser\"", "\"The dashboard needs a more recent browser\""),
     p(
         "The dashboard needs Chrome or Edge 111, Firefox 121, Safari 16.2 or newer. Update your browser, or use another one.",
-        "El panel necesita Chrome o Edge 111, Firefox 121, Safari 16.2 o posteriores. Actualizá tu navegador, o usa otro."),
+        "El panel necesita Chrome o Edge 111, Firefox 121, Safari 16.2 o posteriores. Actualiza tu navegador, o usa otro."),
     h3("A screen in the menu is missing for me", "Me falta una pantalla en el menú"),
     p(
         "Each role sees only its own screens - see " + a("/page/docs-dashboard", "Signing in and the dashboard") + ". Ask an Administrator if you need more.",

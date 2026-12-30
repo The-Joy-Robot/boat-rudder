@@ -55,10 +55,10 @@ docPage({ link: "docs-updates", blocks: [
     ul([
         "Visitors: get the home page with that page's content, without menu or blog, wherever they go on the site.",
         "Who can sign in: only Administrators - and Authors too if you check Authors can sign in and edit. Moderators and Viewers stay out.",
-        "To open the site: untick Site in maintenance and save.",
+        "To open the site: uncheck Site in maintenance and save.",
     ], [
         "Visitantes: reciben la portada con el contenido de esa página, sin menú ni blog, vayan adonde vayan en el sitio.",
-        "Quién puede iniciar sesión: solo los Administradores, y también los Autores si marcas Authors can sign in and edit. Los Moderadores y Observadores quedan afuera.",
+        "Quién puede iniciar sesión: solo los Administradores, y también los Autores si marcas Authors can sign in and edit. Los Moderadores y Observadores no pueden entrar.",
         "Para abrir el sitio: desmarca Site in maintenance y guarda.",
     ]),
 
@@ -67,15 +67,21 @@ docPage({ link: "docs-updates", blocks: [
         "Extensions are separate programs installed with the site that add their own screens to the dashboard. <em>Administration &gt; Extensions</em> lists the installed ones.",
         "Las extensiones son programas aparte, instalados con el sitio, que agregan sus propias pantallas al panel. <em>Administration &gt; Extensions</em> lista las instaladas."),
     shot("guide-extensions",
-        "Administration > Extensions: each extension, its version and status, and Enable or Disable.",
-        "Administration > Extensions: cada extensión, su versión y su estado, y Enable o Disable.", 50),
+        "Administration > Extensions: each extension, its available version, its status and its buttons.",
+        "Administration > Extensions: cada extensión, su versión disponible, su estado y sus botones.", 50),
     ul([
         "Enable: starts the extension; its screens appear in a new group of the dashboard's menu.",
         "Disable: stops it completely. Nothing it stored is deleted.",
+        "Update to x.y.z: appears when the installed version is not the one running. One click switches to it.",
+        "Restart: stops the extension and starts it again.",
+        "Status: the page follows it on its own, with the version that is running (Running 0.3.3).",
         "ARK: an inventory of a retro collection - warehouses, shelves, containers, equipment and parts, with photos.",
     ], [
         "Enable: inicia la extensión; sus pantallas aparecen en un grupo nuevo del menú del panel.",
         "Disable: la detiene por completo. No se borra nada de lo que guardó.",
+        "Update to x.y.z: aparece cuando se instaló una versión distinta de la que se está ejecutando. Un clic cambia a ella.",
+        "Restart: detiene la extensión y la vuelve a iniciar.",
+        "Estado: la página lo sigue por sí sola, con la versión que se está ejecutando (Running 0.3.3).",
         "ARK: un inventario de una colección retro: depósitos, estantes, contenedores, equipos y repuestos, con fotos.",
     ]),
     p(

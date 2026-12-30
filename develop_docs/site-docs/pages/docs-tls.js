@@ -29,7 +29,7 @@ docPage({ link: "docs-tls", blocks: [
         "Copy the full chain (Let's Encrypt's fullchain.pem: your certificate, then its intermediates) to ssl/cert.pem and the key to ssl/key.pem.",
         "Set ssl_enabled=1 and restart.",
     ], [
-        "Conseguí uno de una autoridad certificante, por ejemplo con certbot --standalone.",
+        "Consigue uno de una autoridad certificante, por ejemplo con certbot --standalone.",
         "Copia la cadena completa (fullchain.pem de Let's Encrypt: tu certificado y después sus intermedios) a ssl/cert.pem y la clave a ssl/key.pem.",
         "Pon ssl_enabled=1 y reinicia.",
     ]),
@@ -48,7 +48,7 @@ docPage({ link: "docs-tls", blocks: [
     h2("Behind a reverse proxy", "Detrás de un proxy inverso"),
     p(
         "An HTTP proxy in front (nginx, Apache) hides the visitor's address. List the proxy in <code>trusted_proxies</code> and its <code>X-Real-IP</code> / <code>X-Forwarded-For</code> are believed - from that address only. Everyone else gets their socket address, whatever headers they send.",
-        "Un proxy HTTP delante (nginx, Apache) oculta la dirección del visitante. Listá el proxy en <code>trusted_proxies</code> y se creen sus <code>X-Real-IP</code> / <code>X-Forwarded-For</code>, solo desde esa dirección. Para todos los demás se usa la dirección del socket, manden los encabezados que manden."),
+        "Un proxy HTTP delante (nginx, Apache) oculta la dirección del visitante. Agrega el proxy a <code>trusted_proxies</code> y se creen sus <code>X-Real-IP</code> / <code>X-Forwarded-For</code>, solo desde esa dirección. Para todos los demás se usa la dirección del socket, manden los encabezados que manden."),
     code("trusted_proxies=127.0.0.1,10.0.0.1", "ini"),
     note(
         "A proxy that rewrites requests breaks old browsers: it may answer HTTP/0.9 with headers, demand a Host header, or force HTTPS. Prefer a layer-4 front, below.",

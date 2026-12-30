@@ -221,4 +221,4 @@ update route), `routes.md`, `dashboard.md`, `architecture.md` (the `.boat-rudder
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

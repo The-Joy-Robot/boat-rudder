@@ -55,8 +55,8 @@ The last two also take ownership of `category_menu_html` (may be `NULL`) and ins
 - `mongodb_manager_get_client()` / `mongodb_manager_get_collection(name)`: per-thread client
   from the pool (mongoc clients are not thread-safe), and a convenience collection handle
   against the configured database.
-- `mongodb_manager_cleanup()`: destroys the pool and calls `mongoc_cleanup()`. Called once from
-  `main()` during shutdown.
+- The pool is never destroyed; it ends with the process
+  ([data-flow.md](data-flow.md#7-shutdown)).
 
 ### `src/db/auth.c`
 - `auth_login_user(email, password)`: looks up `email` in the `users` collection and verifies
@@ -259,8 +259,9 @@ document instead of a 5-table relational model).
   `cms_update_entry_meta()` and `cms_update_entry_header()` each `$set` their fields in one
   call (`header.date` parsed from `"YYYY-MM-DD"` into a BSON UTC datetime, the inverse of
   `cms_entries.c`'s `resolve_header_fields()`). `cms_update_entry_header()` writes only
-  `image_url`, `date` and the per-language `title`/`summary` - `header.author_id` is not
-  editable through the editor, and `CmsEntryEdit` exposes it as a single resolved
+  `image_url`, `date`, the per-language `title`/`summary` and, when an Administrador changes the
+  author, `header.author_id` together with `created_by`. `CmsEntryEdit` exposes the author as
+  `header_author_id` and a single resolved
   `header_author_name` display string rather than a per-language array. `content[]` blocks are edited individually:
   `cms_add_entry_content_block()` (`$push`es an empty block, returns its new hex `_id`),
   `cms_remove_entry_content_block()` (`$pull` by `_id`), and `cms_update_entry_content()`
@@ -269,7 +270,7 @@ document instead of a 5-table relational model).
 - `src/modules/entry_editor/entry_editor.c`: `entry_editor_page()` renders
   `dashboard/entries/editor/container_epoch<N>.html` - a settings panel holding the meta section
   (`meta_epoch<N>.html` + `category-option_epoch<N>.html` per category, multi-select) and the
-  post header (`header_epoch<N>.html` - image, date, a read-only author name and one
+  post header (`header_epoch<N>.html` - image, date, the author (a `<select>` for an Administrador, else read-only) and one
   `header-lang-tab_epoch<N>.html` per `cms_get_languages()` entry, each holding that language's
   title and summary), and the blocks section (below), plus a JSON array of language
   codes (`["en","es",...]`) injected into `data-langs` for the inline editor script.
@@ -423,10 +424,11 @@ when the user has none). Both limits are one central check, `role_may_open()` in
 treated as `"admin"` everywhere it's read - no migration is required, and an admin can open that
 user in `/dashboard/users/<id>/edit` and Save to persist `role: "admin"` explicitly.
 
-`entries` documents gained an optional `created_by: ObjectId` field, set once by
-`cms_create_entry()` at creation time and exposed as a 24-char hex string
+`entries` documents gained an optional `created_by: ObjectId` field, set by
+`cms_create_entry()` at creation time, moved to the new author when an Administrador changes the
+entry's author, and exposed as a 24-char hex string
 (`CmsEntryEdit.created_by`, `""` if absent) by `cms_get_entry_for_edit()`. Pre-existing entries
-have no `created_by`, so they are only ever editable by an Administrador.
+have no `created_by`, so they are only editable by an Administrador until one picks their author.
 
 `can_edit_entry(role, user_id, entry)` (`http_router.c`) is the single ownership gate used by
 every entry editor route: `true` if `role == "admin"` or `"viewer"` (whose saves are refused
@@ -485,7 +487,8 @@ A media library for uploading and managing images used in entries. Requires a da
 | Route | Behavior |
 |---|---|
 | `GET /dashboard/media` | Full media admin page |
-| `GET /dashboard/api/media/contents` | Paginated photo grid (HTML fragment, `MEDIA_PAGE_SIZE` = 36) |
+| `GET /dashboard/api/media/contents` | Paginated photo grid (HTML fragment, `MEDIA_PAGE_SIZE` = 36); `?q=` searches by picture or directory name |
+| `GET /dashboard/api/media/item` | One photo card, by the address an entry stores (`?url=`) |
 | `GET /dashboard/api/media/directory/item` | One directory tile (after creating it) |
 | `GET /dashboard/api/media/modal` | Media picker modal (for entry editor); `?browse=1`: browse-only, for the theme customizer's *View images* |
 | `POST /dashboard/api/media/directory` | Create directory |
@@ -494,6 +497,8 @@ A media library for uploading and managing images used in entries. Requires a da
 | `POST /dashboard/api/media/delete` | Delete items and every size variant |
 | `POST /dashboard/api/media/move` | Move items (files + DB) to another directory |
 | `POST /dashboard/api/media/upload` | Multipart upload → optimizer → DB insert; no directory → author's `default` |
+| `POST /dashboard/api/media/edit` | The image editor's save: replaces the item's files or adds a copy ([media-admin.md](media-admin.md#9-image-editor)) |
+| `POST /dashboard/api/media/cutout` | Removes a picture's background through the provider chosen in Settings |
 | `GET /gallery/<id>` | **Public** gallery page (epoch-aware, no session required) |
 
 **Gallery block** (`elements/gallery/`, `src/modules/entry_page/entry_page.c`): the `gallery` content block type stores semicolon-separated image URLs in `content[].text` and the `media_galleries._id` in `extra_data`. When saving an entry with gallery blocks, the router calls `cms_upsert_media_gallery()` to keep the `media_galleries` collection in sync. Public rendering:
@@ -565,7 +570,7 @@ Admin-only, epoch 3. Summary - the reference is [themes.md](themes.md):
 | `/dashboard/settings/browsers` | Browser detection: the ordered rules that pick each browser's epoch and its dashboard access (contains / excludes tokens, the version token, tiers), the fallback epoch, a *Try a User-Agent* box, and test cases that re-run on every edit and show what would change, and a *Stylesheet check* of every theme's public and admin sheet against the rules being edited. *Save* is refused if the saving browser would lose the dashboard; *Restore factory rules* | `browser_detection` |
 | `/dashboard/settings/fonts` | Uploaded font library ([fonts.md](fonts.md)) | `fonts`, `html/assets/fonts/` |
 | `/dashboard/settings/updates` | The installed version; the result of the last check - up to date, why GitHub couldn't be reached, or a newer signed release with *Update to X* (the admin's password again) and the console command as an alternative - and *Check now*; the last run, live while it runs (stages, message, log - `updates.js` polls it across the restart) and its result after; *Roll back to X* (password again) while the running version came from an update that can be undone; every release of `update_repo` newest first, with its badges (*Installed*, *New*, *Pre-release*, *No signed package*) and its notes rendered from Markdown (`utils/markdown_lite.c`). The list is kept in memory and fetched again when over an hour old, under GitHub's 60 requests/hour unauthenticated limit. Installing and rolling back run `boat-rudder-update run-request` as a transient systemd unit, never inside the server ([scripts.md](scripts.md#scriptsboat-rudder-update)); only an install made by `install.sh` offers them | `.boat-rudder/request.json`, `progress.json`, `last-run.log` |
-| `/dashboard/settings/extensions` | Every extension found under `extensions/`: name, version, state (*Disabled*, *Starting*, *Running*, *Failed*, *Can't be used* with the reason) and *Enable* / *Disable* ([extensions.md](extensions.md)) | `extensions`, `extensions/*/extension.conf` |
+| `/dashboard/settings/extensions` | Every extension found under `extensions/`: name, available (installed) version, state (*Disabled*, *Starting*, *Running*, *Stopping*, *Failed*, *Can't be used* with the reason) with the running version, *Open*, *Restart* or *Update to x.y.z*, and *Enable* / *Disable*; follows the state without a reload ([extensions.md](extensions.md)) | `extensions`, `extensions/*/extension.conf` |
 
 Modules: `src/modules/site_settings_admin/`, `src/modules/fonts_admin/`, `src/modules/updates_admin/`, `src/modules/browser_detection_admin/`, `src/modules/extensions_admin/`; templates under
 `html/templates/dashboard/settings/` and `…/fonts/`.
@@ -595,4 +600,4 @@ custom range. Module `src/modules/analytics_view/`; reference [analytics.md](ana
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

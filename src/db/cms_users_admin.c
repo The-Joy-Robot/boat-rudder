@@ -25,6 +25,10 @@ int cms_user_role_valid(const char *role) {
     return role && is_valid_role(role);
 }
 
+int cms_user_role_writes(const char *role) {
+    return role && (strcmp(role, "admin") == 0 || strcmp(role, "author") == 0);
+}
+
 int cms_user_has_password(const char *id_hex) {
     if (!id_hex || !bson_oid_is_valid(id_hex, strlen(id_hex))) return 0;
     mongoc_collection_t *collection = mongodb_manager_get_collection(USERS_COLLECTION);

@@ -168,6 +168,33 @@ static char *translation_panel(int epoch) {
     return panel ? panel : strdup("");
 }
 
+// The Background removal panel (settings-cutout_epoch3.html), its key shown
+// as the Azure one above.
+static char *cutout_panel(int epoch) {
+    char *tpl = load_template("dashboard/settings/settings-cutout_epoch%d.html", epoch);
+    if (!tpl) return strdup("");
+    CmsCutoutSettings c;
+    cms_get_cutout_settings(&c);
+    char key_status[64];
+    size_t key_len = strlen(c.removebg_key);
+    if (key_len >= 4)
+        snprintf(key_status, sizeof(key_status), "A key is saved (...%s)", c.removebg_key + key_len - 4);
+    else
+        snprintf(key_status, sizeof(key_status), key_len ? "A key is saved" : "No key saved");
+    char *url = html_encode_alloc(c.rembg_url);
+    char *status = html_encode_alloc(key_status);
+    char *panel = url && status
+        ? render_template(tpl, c.provider[0] ? "" : " selected",
+                          strcmp(c.provider, "rembg") == 0 ? " selected" : "",
+                          strcmp(c.provider, "removebg") == 0 ? " selected" : "",
+                          url, status, key_len ? "" : " disabled")
+        : NULL;
+    free(url);
+    free(status);
+    free(tpl);
+    return panel ? panel : strdup("");
+}
+
 char *site_settings_general_page(int epoch, const char *lang, const char *site_name,
                                  const SiteHomeSettings *home, const char *error_message,
                                  const char *mail_notice) {
@@ -180,6 +207,7 @@ char *site_settings_general_page(int epoch, const char *lang, const char *site_n
     char *pages = NULL;
     char *comments = NULL;
     char *translation = NULL;
+    char *cutout = NULL;
     char *result = NULL;
 
     if (!page_tpl) goto cleanup;
@@ -192,7 +220,8 @@ char *site_settings_general_page(int epoch, const char *lang, const char *site_n
     pages = page_options(epoch, lang, home->under_construction_page);
     comments = comments_panel(epoch, mail_notice);
     translation = translation_panel(epoch);
-    if (!encoded_name || !favicons || !pages || !comments || !translation) goto cleanup;
+    cutout = cutout_panel(epoch);
+    if (!encoded_name || !favicons || !pages || !comments || !translation || !cutout) goto cleanup;
 
     result = render_template(page_tpl, error_html ? error_html : "", encoded_name, favicons,
                              BOAT_RUDDER_VERSION, home->hide_home_blog ? " checked" : "",
@@ -200,7 +229,7 @@ char *site_settings_general_page(int epoch, const char *lang, const char *site_n
                              home->under_construction_authors ? " checked" : "", translation,
                              home->hide_home_news ? " checked" : "",
                              home->home_layout_digest ? "" : " checked",
-                             home->home_layout_digest ? " checked" : "");
+                             home->home_layout_digest ? " checked" : "", cutout);
 
 cleanup:
     free(page_tpl);
@@ -211,6 +240,7 @@ cleanup:
     free(pages);
     free(comments);
     free(translation);
+    free(cutout);
     return result;
 }
 

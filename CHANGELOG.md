@@ -2,9 +2,97 @@
 
 All notable changes to Boat Rudder, newest first. Each `## vX.Y.Z` section is one release:
 `scripts/release.sh` publishes it as that release's notes on GitHub, and the dashboard's
-Updates page shows them. Changes not released yet go under `## Unreleased
+Updates page shows them. Changes not released yet go under `## Unreleased`.
 
-## Unreleased
+## v1.0.0
+
+### Media library
+
+**Added**
+- An image editor: check one picture, then *Edit image*, on the library page or in the entry
+  editor's picker. It crops (freely, to a proportion or to exact pixels), hides areas with a blur
+  or a solid color, draws with a pencil and a highlighter (Shift for straight lines), writes text
+  (font, size, color, bold, background), rotates, mirrors, and adjusts brightness, contrast and
+  saturation, with undo and redo.
+- The result replaces the original, in every entry that shows it, or is saved as a copy.
+- *Background* removes a picture's background and fills it with a color, through a rembg server
+  (free, your own) or remove.bg. Off until chosen in *Settings, Background removal*.
+- A search box: finds pictures by their name or their directory's, in every directory you can see.
+  It takes several words, in any order.
+
+**Changed**
+- Directories are listed newest first; a new one appears at the top.
+
+**Fixed**
+- Pictures already checked lost their check when scrolling loaded more of them.
+
+### Entry editor
+
+**Added**
+- An Administrador can change an entry's author (*Settings → Post Header → Author*) to any
+  Administrador or Autor. The entry is handed over whole: on a blog post, the new Autor can edit
+  it and moderate its comments, and the previous one no longer can. Images already in the entry
+  stay in the previous author's folder, so their addresses do not change. An entry with no
+  author, or whose author was deleted or changed role, keeps it until another one is picked.
+- In an open image or gallery block, a click on a picture opens the media library in its directory
+  with it already selected, ready for *Edit image* or to pick another one in its place. In a
+  gallery, the new picture takes the place of the one clicked. An edited picture is refreshed in
+  the entry at once.
+
+**Changed**
+- Only an Administrador can add or change a *Generic HTML* block. In an entry owned by an Autor,
+  one already there keeps only its formatting: no scripts, frames or event attributes.
+- Paragraphs and list items keep the tags and attributes that format text; scripts, frames, forms,
+  ids and `javascript:` addresses are left out. Existing entries are filtered when shown, their
+  stored text does not change until they are saved again. For an embed, use *Generic HTML*.
+
+**Fixed**
+- An Autor could publish a script that ran for every visitor, or for the Administrador who opened
+  the entry in the editor or the entries list. Titles, summaries, captions, links, bylines, author
+  names and table cells are now plain text everywhere, so a `<id>` typed in one shows as written.
+- Opening an entry in the editor turned `&lt;` into `<`, and saving it kept the change. Code with a
+  `</textarea>` in it broke the page.
+- Very wide tables with long cells could corrupt the server's memory on epochs 0 and 1.
+
+### Extensions
+
+**Added**
+- *Update to x.y.z* on the Extensions page, when the installed version is not the one running,
+  and *Restart* otherwise: one click replaces the process with the installed version, instead of
+  disabling and enabling the extension.
+
+**Changed**
+- The status shows the version that is running (*Running 0.3.3*), and the version column, now
+  *Available version*, the installed one.
+- The page follows each extension's state by itself, with no reload, and shows *Stopping* until
+  the process is gone.
+- The buttons have icons and sit in one row, like the other lists.
+
+**Fixed**
+- Enabling an extension again right after disabling it no longer counts its stop as a crash.
+- An enabled extension whose files were read while being replaced starts by itself once they are
+  complete.
+
+### Server
+
+**Fixed**
+- Stopping the server while MongoDB is down no longer waits for the database (up to 30 s, enough
+  for systemd to kill it). Open HTTPS connections get 3 s to finish, instead of 10, and all the
+  waits together, the extensions' included, 8 s at most.
+- An extension that is running but no longer answers can't block the Extensions page or the
+  server's shutdown any more.
+- The limit of connections per IP (500 in 5 s by default) added up everything a visitor opened
+  without a pause of 5 s, so somebody browsing or working in the dashboard for long enough could
+  be blocked for 10 s. Each window of 5 s is now counted on its own.
+
+### Translation
+
+**Changed**
+- When Azure refuses the key or the region, the editor's message adds Azure's own reason.
+
+**Fixed**
+- Spaces around the Azure key or region, as they can come when pasted from the Azure portal, are
+  dropped on save: Azure refused them.
 
 ### Theme customizer
 

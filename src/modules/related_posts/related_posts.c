@@ -70,6 +70,7 @@ char *related_posts_render(const char *extra_data, const RelatedPostsContext *ct
         cms_get_latest_related_entry(request_lang(), ctx->entry_id, ctx->category_ids,
                                      ctx->category_count, &items, &count);
     }
+    cms_blog_list_escape(items, count, epoch);
     if (count == 0) return strdup("");
 
     char *block_tpl = load_template("elements/related-posts/related-posts_epoch%d.html", epoch);

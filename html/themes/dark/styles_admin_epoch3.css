@@ -2850,6 +2850,8 @@ h6.boat-rudder-entry-editor-preview__title { font-size: 13px; font-weight: 600; 
   border-bottom: 1px solid var(--br-admin-border);
 }
 
+.boat-rudder-media__grid-toolbar .boat-rudder-media__search { flex: 1 1 140px; width: auto; min-width: 0; max-width: 320px; margin-left: auto; }
+
 /* Under 600px the directory column becomes a drawer over the grid, opened
    by the mobile bar's toggle (toggleMediaDirectories() in media_epoch3.html). */
 .boat-rudder-media__mobile-bar,
@@ -2881,6 +2883,7 @@ h6.boat-rudder-entry-editor-preview__title { font-size: 13px; font-weight: 600; 
     font-size: var(--br-admin-font-md); color: var(--br-admin-text-muted);
   }
   .boat-rudder-media__grid-toolbar { flex-wrap: wrap; }
+  .boat-rudder-media__grid-toolbar .boat-rudder-media__search { order: -1; flex-basis: 100%; max-width: none; }
 }
 
 .boat-rudder-media__move-picker { margin: 0 12px 10px; padding: 10px 12px; border-radius: var(--br-admin-radius); }
@@ -2923,6 +2926,15 @@ h6.boat-rudder-entry-editor-preview__title { font-size: 13px; font-weight: 600; 
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   color: var(--br-admin-text-muted);
 }
+/* Whose directory each picture is in: only where a list mixes them. */
+.boat-rudder-media__photo-dir { display: none; }
+.boat-rudder-media__grid--search .boat-rudder-media__photo-name { padding-bottom: 0; }
+.boat-rudder-media__grid--search .boat-rudder-media__photo-dir {
+  display: block; padding: 0 7px 6px; font-size: var(--br-admin-font-xs);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: var(--br-admin-text-muted); opacity: 0.8;
+}
+.boat-rudder-media__grid .boat-rudder-empty { grid-column: 1 / -1; margin: 8px 0; }
 .boat-rudder-media__photo--selected .boat-rudder-media__photo-name { color: var(--br-admin-accent); }
 .boat-rudder-media__photo input[type="checkbox"] {
   position: absolute; top: 6px; left: 6px; z-index: 2;
@@ -3181,3 +3193,121 @@ h6.boat-rudder-entry-editor-preview__title { font-size: 13px; font-weight: 600; 
 .boat-rudder-browsers__compat { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: var(--br-admin-font-sm); color: var(--br-admin-danger); }
 .boat-rudder-browsers__compat-ok { color: var(--br-admin-success); font-size: var(--br-admin-font-sm); }
 .boat-rudder-dashboard__css-compat ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* ============================================================
+   IMAGE EDITOR (image-editor.js), a <dialog> over the media library
+   ============================================================ */
+.boat-rudder-image-editor {
+  width: 100%; height: 100%; max-width: none; max-height: none;
+  margin: 0; padding: 0; border: 0;
+  color: var(--br-admin-text); background: var(--br-admin-surface);
+}
+html:has(.boat-rudder-image-editor[open]) { overflow: hidden; }
+.boat-rudder-image-editor__layout { display: flex; flex-direction: column; height: 100%; }
+.boat-rudder-image-editor [hidden] { display: none; }
+.boat-rudder-image-editor__bar,
+.boat-rudder-image-editor__tools,
+.boat-rudder-image-editor__options,
+.boat-rudder-image-editor__foot {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 8px 12px; border-bottom: 1px solid var(--br-admin-border);
+}
+.boat-rudder-image-editor__tools { gap: 4px; }
+.boat-rudder-image-editor__options {
+  gap: 8px 16px; min-height: 32px;
+  font-size: var(--br-admin-font-sm); background: var(--br-admin-surface-raised);
+}
+.boat-rudder-image-editor__foot { justify-content: flex-end; gap: 4px; border: 0; border-top: 1px solid var(--br-admin-border); padding: 4px 12px; }
+.boat-rudder-image-editor__name {
+  max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600;
+}
+.boat-rudder-image-editor__dims,
+.boat-rudder-image-editor__hint,
+.boat-rudder-image-editor__zoom { font-size: var(--br-admin-font-sm); color: var(--br-admin-text-muted); }
+.boat-rudder-image-editor__zoom { min-width: 44px; text-align: center; }
+.boat-rudder-image-editor__spacer,
+.boat-rudder-image-editor__status { flex: 1; }
+.boat-rudder-image-editor__status { font-size: var(--br-admin-font-sm); }
+.boat-rudder-image-editor__status--error { color: var(--br-admin-danger); }
+.boat-rudder-image-editor__options label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.boat-rudder-image-editor__options input[type="number"] { width: 76px; }
+.boat-rudder-image-editor__options select { width: auto; }
+.boat-rudder-image-editor__options input[type="range"] { width: 120px; accent-color: var(--br-admin-accent); }
+.boat-rudder-image-editor__options input[type="color"] { width: 32px; height: 24px; padding: 0; border: 1px solid var(--br-admin-border); background: none; cursor: pointer; }
+.boat-rudder-image-editor__options output { min-width: 34px; color: var(--br-admin-text-muted); }
+.boat-rudder-image-editor__swatches { display: inline-flex; gap: 4px; }
+.boat-rudder-image-editor__swatches button {
+  width: 20px; height: 20px; padding: 0; cursor: pointer;
+  border: 1px solid var(--br-admin-border); border-radius: 50%;
+}
+.boat-rudder-image-editor__swatches button[aria-pressed="true"] { outline: 2px solid var(--br-admin-accent); outline-offset: 1px; }
+
+.boat-rudder-image-editor__stage {
+  position: relative; flex: 1; min-height: 0; display: flex; overflow: auto; outline: none;
+  padding: 16px; touch-action: none; user-select: none;
+  background: var(--br-admin-hover);
+}
+.boat-rudder-image-editor__canvas {
+  position: relative; flex: none; margin: auto; overflow: hidden; isolation: isolate;
+  background: repeating-conic-gradient(#bbbbbb 0% 25%, #ffffff 0% 50%) 0 0 / 16px 16px;
+}
+.boat-rudder-image-editor__picture canvas,
+.boat-rudder-image-editor__overlay { position: absolute; inset: 0; width: 100%; height: 100%; }
+.boat-rudder-image-editor__overlay { pointer-events: none; }
+.boat-rudder-image-editor__overlay--mark { mix-blend-mode: multiply; }
+.boat-rudder-image-editor__stage[data-tool="crop"],
+.boat-rudder-image-editor__stage[data-tool="blur"] { cursor: crosshair; }
+.boat-rudder-image-editor__stage[data-tool="pen"] .boat-rudder-image-editor__canvas,
+.boat-rudder-image-editor__stage[data-tool="mark"] .boat-rudder-image-editor__canvas { cursor: crosshair; }
+.boat-rudder-image-editor__marquee,
+.boat-rudder-image-editor__brush {
+  position: absolute; box-sizing: border-box; pointer-events: none;
+  border: 1px solid #ffffff; outline: 1px solid #000000;
+}
+.boat-rudder-image-editor__brush { border-radius: 50%; }
+.boat-rudder-image-editor__crop {
+  position: absolute; box-sizing: border-box; cursor: move;
+  border: 1px solid #ffffff; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6);
+}
+.boat-rudder-image-editor__crop [data-handle] {
+  position: absolute; width: 22px; height: 22px; max-width: 34%; max-height: 34%; box-sizing: border-box;
+  border: 1px solid #ffffff; background: rgba(0, 0, 0, 0.35);
+}
+.boat-rudder-image-editor__crop [data-handle="nw"] { top: 0; left: 0; cursor: nwse-resize; }
+.boat-rudder-image-editor__crop [data-handle="se"] { bottom: 0; right: 0; cursor: nwse-resize; }
+.boat-rudder-image-editor__crop [data-handle="ne"] { top: 0; right: 0; cursor: nesw-resize; }
+.boat-rudder-image-editor__crop [data-handle="sw"] { bottom: 0; left: 0; cursor: nesw-resize; }
+.boat-rudder-image-editor__crop [data-handle="n"] { top: 0; left: 0; right: 0; margin: 0 auto; height: 14px; cursor: ns-resize; }
+.boat-rudder-image-editor__crop [data-handle="s"] { bottom: 0; left: 0; right: 0; margin: 0 auto; height: 14px; cursor: ns-resize; }
+.boat-rudder-image-editor__crop [data-handle="w"] { left: 0; top: 0; bottom: 0; margin: auto 0; width: 14px; cursor: ew-resize; }
+.boat-rudder-image-editor__crop [data-handle="e"] { right: 0; top: 0; bottom: 0; margin: auto 0; width: 14px; cursor: ew-resize; }
+.boat-rudder-image-editor__stage[data-tool="text"] .boat-rudder-image-editor__canvas { cursor: text; }
+/* The text being typed, over the spot it will be drawn on. A drag anywhere
+   on it, or on a margin around it, moves it. */
+.boat-rudder-image-editor__text { position: absolute; cursor: grab; outline: 1px dashed #ffffff; box-shadow: 0 0 0 1px #000000; }
+.boat-rudder-image-editor__text::before { content: ""; position: absolute; inset: -12px; }
+.boat-rudder-image-editor__text textarea {
+  position: relative; display: block; box-sizing: content-box; margin: 0; padding: 0;
+  border: 0; border-radius: 0; outline: none; background: none; resize: none; overflow: hidden;
+  white-space: pre; letter-spacing: normal; user-select: text; cursor: text;
+}
+.boat-rudder-image-editor--grabbing,
+.boat-rudder-image-editor--grabbing * { cursor: grabbing !important; }
+.boat-rudder-image-editor__text--moving textarea::selection { background: transparent; }
+
+@media (max-width: 599px) {
+  .boat-rudder-image-editor__name,
+  .boat-rudder-image-editor__tools .boat-rudder-btn__label { display: none; }
+  .boat-rudder-image-editor__bar,
+  .boat-rudder-image-editor__options { padding: 6px 8px; }
+}
+
+/* A Generic HTML block's preview: a frame a click goes through, to open the block */
+.boat-rudder-entry-editor-preview__generic {
+  display: block;
+  width: 100%;
+  height: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+}

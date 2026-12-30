@@ -11,6 +11,7 @@
 #include "../../utils/image_size.h"
 #include "../../utils/detect_epoch.h"
 #include "../../utils/generate_url_theme.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/http_utils.h"
 #include "../../utils/qr_generator/qr_generator.h"
 #include "../../utils/read_file.h"
@@ -85,10 +86,16 @@ static char *render_title(const CmsContentBlock *block, int epoch) {
     if (!tpl) tpl = load_template("elements/title/title_epoch%d.html", epoch);
     if (!tpl) return NULL;
 
+    char *text = html_safe_text(block->text, epoch);
+    if (!text) {
+        free(tpl);
+        return NULL;
+    }
+
     // WML has no headings; its template renders bold text and takes the text alone.
     char *result;
     if (epoch == EPOCH_WML) {
-        result = render_template(tpl, block->text);
+        result = render_template(tpl, text);
     } else if (epoch == EPOCH_EARLY) {
         // No stylesheet here, so - like render_paragraph()'s epoch 1/2 case -
         // the title's color has to be a real attribute rather than a CSS
@@ -99,11 +106,12 @@ static char *render_title(const CmsContentBlock *block, int epoch) {
         const char *level = heading_level(block->extra_data);
         CmsThemeColors colors;
         cms_get_theme_colors(request_theme(), &colors);
-        result = render_template(tpl, level, colors.home_content_text, block->text, level);
+        result = render_template(tpl, level, colors.home_content_text, text, level);
     } else {
         const char *level = heading_level(block->extra_data);
-        result = render_template(tpl, level, block->text, level);
+        result = render_template(tpl, level, text, level);
     }
+    free(text);
     free(tpl);
     return result;
 }
@@ -315,7 +323,9 @@ static char *render_paragraph(const CmsContentBlock *block, int epoch) {
     char *tpl = load_template("elements/paragraph/paragraph_epoch%d.html", epoch);
     if (!tpl) return NULL;
 
-    char *expanded = expand_newlines(block->text, epoch);
+    char *safe = html_safe_rich(block->text);
+    char *expanded = safe ? expand_newlines(safe, epoch) : NULL;
+    free(safe);
     char *text = !expanded ? NULL
                : epoch == EPOCH_WML ? wml_safe_paragraph_text(expanded)
                : retro_safe_paragraph_text(expanded, epoch);
@@ -360,8 +370,13 @@ static char *render_byline(const CmsContentBlock *block, int epoch) {
     // (epoch 3 reads the same settings through its CSS custom properties).
     CmsThemeColors colors = {0};
     if (epoch == EPOCH_EARLY || epoch == EPOCH_MIDDLE) cms_get_theme_colors(request_theme(), &colors);
-    char *result = render_template(tpl, block->text, block->extra_data,
-                                   colors.blog_list_item_author, colors.blog_list_item_date);
+    char *name = html_safe_text(block->text, epoch);
+    char *date = html_safe_text(block->extra_data, epoch);
+    char *result = name && date
+        ? render_template(tpl, name, date, colors.blog_list_item_author, colors.blog_list_item_date)
+        : NULL;
+    free(name);
+    free(date);
     free(tpl);
     return result;
 }
@@ -464,6 +479,12 @@ static char *render_image(const CmsContentBlock *block, int epoch) {
                                           : "elements/image/image_epoch%d.html", epoch);
     if (!tpl) return NULL;
 
+    char *caption = html_safe_text(o.caption, epoch);
+    if (!caption) {
+        free(tpl);
+        return NULL;
+    }
+
     char *result;
     if (epoch <= EPOCH_PRESTANDARD) {
         // Text-only and WML can't show the photo itself, but a QR the reader
@@ -481,9 +502,10 @@ static char *render_image(const CmsContentBlock *block, int epoch) {
         char *qr_link = code ? build_view_qr_link("image-qr", code, "image") : strdup("");
         free(code);
 
-        char *caption_html = o.caption[0]
-            ? render_template("<p>[Image: %s]</p>", o.caption)
+        char *caption_html = caption[0]
+            ? render_template("<p>[Image: %s]</p>", caption)
             : strdup("");
+        free(caption);
 
         result = (caption_html && qr_link) ? render_template(tpl, caption_html, qr_link) : NULL;
         free(caption_html);
@@ -501,9 +523,14 @@ static char *render_image(const CmsContentBlock *block, int epoch) {
     // photo, and 1024 already exceeds anything it can display.
     const char *open_suffix = (epoch >= EPOCH_MODERN) ? "_full" : "_half";
     char *full = image_url_variant(block->text, open_suffix);
-    if (!src || !full) {
+    char *src_url  = src ? html_safe_url(src, epoch) : NULL;
+    char *full_url = full ? html_safe_url(full, epoch) : NULL;
+    if (!src_url || !full_url) {
         free(src);
         free(full);
+        free(src_url);
+        free(full_url);
+        free(caption);
         free(tpl);
         return NULL;
     }
@@ -536,17 +563,20 @@ static char *render_image(const CmsContentBlock *block, int epoch) {
             snprintf(width_attr, sizeof(width_attr), "width=\"%d\"", px);
         }
         result = render_template(tpl, o.float_side ? o.float_side : o.align,
-                                 full, src, width_attr, o.caption, o.caption);
+                                 full_url, src_url, width_attr, caption, caption);
     } else {
         char mods[128];
         snprintf(mods, sizeof(mods), " boat-rudder-entry-image--w%s boat-rudder-entry-image--%s",
                  o.width, o.align);
         // The full-size URL rides along in data-full for the lightbox.
-        result = render_template(tpl, mods, src, full, o.caption, o.caption);
+        result = render_template(tpl, mods, src_url, full_url, caption, caption);
     }
 
     free(src);
     free(full);
+    free(src_url);
+    free(full_url);
+    free(caption);
     free(tpl);
     return result;
 }
@@ -612,7 +642,7 @@ static char *render_gallery(const CmsContentBlock *block, int epoch) {
         for (char *tok = strtok_r(copy, ";", &saveptr); tok && count < total;
              tok = strtok_r(NULL, ";", &saveptr)) {
             while (*tok == ' ') tok++;
-            if (*tok) urls[count++] = strdup(tok);
+            if (*tok) urls[count++] = html_safe_url(tok, epoch);
         }
     }
     free(copy);
@@ -714,9 +744,11 @@ static char *render_separator(const CmsContentBlock *block, int epoch) {
 static char *render_link(const CmsContentBlock *block, int epoch) {
     char *tpl = load_template("elements/link/link_epoch%d.html", epoch);
     if (!tpl) return NULL;
-    char *result = render_template(tpl,
-        block->extra_data ? block->extra_data : "#",
-        block->text       ? block->text       : "");
+    char *url  = html_safe_url(block->extra_data ? block->extra_data : "#", epoch);
+    char *text = html_safe_text(block->text, epoch);
+    char *result = url && text ? render_template(tpl, url, text) : NULL;
+    free(url);
+    free(text);
     free(tpl);
     return result;
 }
@@ -766,10 +798,12 @@ static char *render_list(const CmsContentBlock *block, int epoch) {
         while (end >= tok && (*end == '\r' || *end == '\n')) *end-- = '\0';
         if (!*tok) continue;
         // A label before ':' is bold, on every epoch (WML has <b> too).
-        size_t label = list_label_len(tok);
-        char *text = label ? render_template("<b>%.*s</b>%s", (int)label, tok, tok + label) : NULL;
-        char *item = render_template(item_tpl, text ? text : tok);
+        char *safe = html_safe_rich(tok);
+        size_t label = safe ? list_label_len(safe) : 0;
+        char *text = label ? render_template("<b>%.*s</b>%s", (int)label, safe, safe + label) : NULL;
+        char *item = safe ? render_template(item_tpl, text ? text : safe) : NULL;
         free(text);
+        free(safe);
         items = item ? str_append(items, item) : NULL;
         free(item);
     }
@@ -821,8 +855,10 @@ static char *render_youtube_embed(const CmsContentBlock *block, int epoch) {
 
     if (epoch >= EPOCH_MODERN) {
         char *embed = youtube_to_embed(block->extra_data);
-        char *result = embed ? render_template(tpl, embed) : NULL;
+        char *src = embed ? html_safe_url(embed, epoch) : NULL;
+        char *result = src ? render_template(tpl, src) : NULL;
         free(embed);
+        free(src);
         free(tpl);
         return result ? result : strdup("");
     }
@@ -835,7 +871,11 @@ static char *render_youtube_embed(const CmsContentBlock *block, int epoch) {
 
     char short_url[128];
     youtube_short_url(video_id, short_url, sizeof(short_url));
-    const char *label = (block->text && block->text[0]) ? block->text : short_url;
+    char *label = html_safe_text(block->text && block->text[0] ? block->text : short_url, epoch);
+    if (!label) {
+        free(tpl);
+        return NULL;
+    }
 
     char *result = NULL;
     if (epoch == EPOCH_WML) {
@@ -863,6 +903,7 @@ static char *render_youtube_embed(const CmsContentBlock *block, int epoch) {
         }
     }
 
+    free(label);
     free(tpl);
     return result ? result : strdup("");
 }
@@ -999,10 +1040,14 @@ static char *render_generic(const CmsContentBlock *block, int epoch) {
 // enough for the accented Latin letters and symbols (×, degrees, etc.) this
 // site's bilingual content actually uses - not a full East-Asian-width table,
 // but byte length alone would misalign every column a Spanish "ó" touches.
+// A character reference ("&lt;") is one column too.
 static int utf8_width(const char *s) {
     int width = 0;
-    for (const unsigned char *p = (const unsigned char *)s; *p; p++)
-        if ((*p & 0xC0) != 0x80) width++;
+    while (*s) {
+        size_t ref = html_char_ref_len(s);
+        if (ref || ((unsigned char)*s & 0xC0) != 0x80) width++;
+        s += ref ? ref : 1;
+    }
     return width;
 }
 
@@ -1034,7 +1079,8 @@ static char **wrap_cell_text(const char *text, int width, int *out_count) {
             }
             int taken_cps = 0, bytes = 0;
             while (wp[bytes] && taken_cps < width) {
-                bytes++;
+                size_t ref = html_char_ref_len(wp + bytes); // never cut in two
+                bytes += ref ? (int)ref : 1;
                 while (((unsigned char)wp[bytes] & 0xC0) == 0x80) bytes++; // continuation byte
                 taken_cps++;
             }
@@ -1055,7 +1101,7 @@ static char **wrap_cell_text(const char *text, int width, int *out_count) {
             lines[count++] = strdup(line);
             line[0] = '\0'; line_width = 0;
         }
-        if (line_width > 0) { strcat(line, " "); line_width++; }
+        if (line_width > 0 && strlen(line) < sizeof(line) - 1) { strcat(line, " "); line_width++; }
         strncat(line, wp, sizeof(line) - strlen(line) - 1);
         line_width += wp_width;
     }
@@ -1079,9 +1125,9 @@ static char *render_table_ascii(const CmsContentBlock *block, int epoch, int has
     int *col_counts = NULL;
     int row_count = 0, row_cap = 0, max_cols = 0;
 
-    char *copy = strdup(block->text);
+    char *copy = html_safe_text(block->text, epoch);
     char *row_sp = NULL;
-    for (char *row_tok = strtok_r(copy, "\n", &row_sp); row_tok;
+    for (char *row_tok = copy ? strtok_r(copy, "\n", &row_sp) : NULL; row_tok;
          row_tok = strtok_r(NULL, "\n", &row_sp)) {
         while (*row_tok == '\r') row_tok++;
         char *end = row_tok + strlen(row_tok) - 1;
@@ -1168,7 +1214,16 @@ static char *render_table_ascii(const CmsContentBlock *block, int epoch, int has
         border = str_append(border, seg);
     }
 
-    char *art = border ? str_append(strdup(border), "\n") : NULL;
+    // The widest column's padding; every other one is its tail.
+    int max_width = 0;
+    for (int c = 0; c < max_cols; c++) if (widths[c] > max_width) max_width = widths[c];
+    char *blanks = malloc((size_t)max_width + 1);
+    if (blanks) {
+        memset(blanks, ' ', (size_t)max_width);
+        blanks[max_width] = '\0';
+    }
+
+    char *art = border && blanks ? str_append(strdup(border), "\n") : NULL;
 
     for (int r = 0; r < row_count && art; r++) {
         // Word-wrap every cell in this row to its (possibly shrunk) column
@@ -1192,15 +1247,10 @@ static char *render_table_ascii(const CmsContentBlock *block, int epoch, int has
                 // neighbours in the same column need to line up.
                 int pad = widths[c] - utf8_width(text);
                 if (pad < 0) pad = 0;
-                char cell[600];
-                int n = snprintf(cell, sizeof(cell), " %s", text);
-                if (n < 0) n = 0;
-                if (n >= (int)sizeof(cell)) n = (int)sizeof(cell) - 1;
-                for (int i = 0; i < pad && n < (int)sizeof(cell) - 2; i++) cell[n++] = ' ';
-                cell[n++] = ' ';
-                cell[n++] = '|';
-                cell[n] = '\0';
-                line = str_append(line, cell);
+                line = str_append(line, " ");
+                if (line) line = str_append(line, text);
+                if (line) line = str_append(line, blanks + max_width - pad);
+                if (line) line = str_append(line, " |");
             }
             if (line) { art = str_append(art, line); art = str_append(art, "\n"); }
             free(line);
@@ -1220,6 +1270,7 @@ static char *render_table_ascii(const CmsContentBlock *block, int epoch, int has
     if (art) art = str_append(art, border);
 
     free(border);
+    free(blanks);
     for (int r = 0; r < row_count; r++) {
         for (int c = 0; c < col_counts[r]; c++) free(rows[r][c]);
         free(rows[r]);
@@ -1249,7 +1300,7 @@ static char *render_table(const CmsContentBlock *block, int epoch) {
     // width, since it never depends on one - a table with no header falls
     // back to one bare value per line, still unlabeled but still readable.
     if (epoch == EPOCH_WML) {
-        char *lines = strdup(block->text);
+        char *lines = html_safe_text(block->text, epoch);
         if (!lines) return NULL;
 
         char *rows[256];
@@ -1329,12 +1380,12 @@ static char *render_table(const CmsContentBlock *block, int epoch) {
     if (epoch == EPOCH_MIDDLE) cms_get_theme_colors(request_theme(), &colors);
 
     char *rows_html = strdup("");
-    char *copy = strdup(block->text);
+    char *copy = html_safe_text(block->text, epoch);
     char *row_sp = NULL;
     int row_idx = 0;
     int content_row_idx = 0;
 
-    for (char *row_tok = strtok_r(copy, "\n", &row_sp);
+    for (char *row_tok = copy ? strtok_r(copy, "\n", &row_sp) : NULL;
          row_tok && rows_html;
          row_tok = strtok_r(NULL, "\n", &row_sp), row_idx++) {
         while (*row_tok == '\r') row_tok++;
@@ -1402,8 +1453,13 @@ static char *render_social_networks(const CmsContentBlock *block, int epoch) {
         snprintf(icon_path, sizeof(icon_path),
                  "/themes/dark/assets/social-networks/%s-s.gif", icon);
 
-    const char *name = (block->text && block->text[0]) ? block->text : icon;
-    char *result = render_template(tpl, url, icon_path, name, name);
+    char *href = html_safe_url(url, epoch);
+    char *src  = html_safe_url(icon_path, epoch);
+    char *name = html_safe_text(block->text && block->text[0] ? block->text : icon, epoch);
+    char *result = href && src && name ? render_template(tpl, href, src, name, name) : NULL;
+    free(href);
+    free(src);
+    free(name);
     free(tpl);
     return result ? result : strdup("");
 }
@@ -1453,7 +1509,18 @@ static char **render_blocks(const CmsEntry *entry, int epoch, size_t *count_out)
 
     code_block_seq = 0;
     for (size_t i = 0; i < entry->content_count; i++) {
-        blocks[i] = render_block(&entry->content[i], &related, epoch);
+        const CmsContentBlock *block = &entry->content[i];
+        // Raw HTML is an Administrador's to publish. In anyone else's entry it
+        // is held to a paragraph's tags, however it got there (an import, a
+        // block from before this rule).
+        char *safe = NULL;
+        CmsContentBlock held = *block;
+        if (strcmp(block->type, "generic") == 0 && !entry->raw_html_allowed) {
+            safe = html_safe_rich(block->text);
+            held.text = safe;
+        }
+        blocks[i] = render_block(&held, &related, epoch);
+        free(safe);
         if (!blocks[i]) {
             for (size_t j = 0; j < i; j++) free(blocks[j]);
             free(blocks);
@@ -1492,7 +1559,12 @@ char *entry_page(const CmsEntry *entry, int epoch) {
     if (!categories_html) return NULL;
 
     char *meta_html;
-    const char *author = (!entry->header_hide_author && entry->header_author) ? entry->header_author : "";
+    char *author_html = html_safe_text(entry->header_hide_author ? "" : entry->header_author, epoch);
+    if (!author_html) {
+        free(categories_html);
+        return NULL;
+    }
+    const char *author = author_html;
     // A publish date belongs to a section's entries (blog, news) - a "page" (About, Contact, ...)
     // isn't dated content, so it never shows one even if header_date has a
     // stored value (e.g. left over from when the entry was first created).
@@ -1530,6 +1602,7 @@ char *entry_page(const CmsEntry *entry, int epoch) {
         free(categories_html);
     }
 
+    free(author_html);
     if (!meta_html) return NULL;
 
     // WML has no block-level separation of its own between two chunks of

@@ -262,6 +262,33 @@ int cms_update_translate_settings(const char *provider, const char *azure_key, c
     return upsert_set(set_doc);
 }
 
+void cms_get_cutout_settings(CmsCutoutSettings *out) {
+    memset(out, 0, sizeof(*out));
+    snprintf(out->rembg_url, sizeof(out->rembg_url), "%s", CUTOUT_REMBG_URL_DEFAULT);
+
+    mongoc_collection_t *collection = mongodb_manager_get_collection(SITE_SETTINGS_COLLECTION);
+    if (!collection) return;
+    bson_t *query = bson_new();
+    mongoc_cursor_t *cursor = mongoc_collection_find_with_opts(collection, query, NULL, NULL);
+    const bson_t *doc;
+    if (mongoc_cursor_next(cursor, &doc)) {
+        copy_utf8(doc, "cutout_provider", out->provider, sizeof(out->provider));
+        copy_utf8(doc, "cutout_removebg_key", out->removebg_key, sizeof(out->removebg_key));
+        copy_utf8(doc, "cutout_rembg_url", out->rembg_url, sizeof(out->rembg_url));
+    }
+    bson_destroy(query);
+    mongoc_cursor_destroy(cursor);
+    mongoc_collection_destroy(collection);
+}
+
+int cms_update_cutout_settings(const char *provider, const char *removebg_key, const char *rembg_url) {
+    bson_t *set_doc = bson_new();
+    bson_append_utf8(set_doc, "cutout_provider", -1, provider, -1);
+    if (removebg_key) bson_append_utf8(set_doc, "cutout_removebg_key", -1, removebg_key, -1);
+    bson_append_utf8(set_doc, "cutout_rembg_url", -1, rembg_url, -1);
+    return upsert_set(set_doc);
+}
+
 static pthread_mutex_t secret_lock = PTHREAD_MUTEX_INITIALIZER;
 static unsigned char   secret_cache[SITE_SECRET_BYTES];
 static int             secret_loaded;

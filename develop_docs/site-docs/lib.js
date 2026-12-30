@@ -17,6 +17,25 @@
 // - an image's caption lives in extra_data, which is not translated, so the
 //   bilingual caption is a "note" paragraph under the picture instead.
 
+// Pictures uploaded to the media library by hand (photos of real machines, the
+// hub's icons): used by name like a screenshot, but not taken by capture.py.
+var LIBRARY = {
+    "icon-hub-user-guide": "/content/posts/thejoyrobot/Docs/icon-hub-user-guide_full.jpg",
+    "icon-hub-dev-guide": "/content/posts/thejoyrobot/Docs/icon-hub-dev-guide_full.jpg",
+    "icon-docs-media": "/content/posts/thejoyrobot/Docs/icon-docs-media.jpg",
+    "epoch-3": "/content/posts/thejoyrobot/documentation/epoch-3.jpg",
+    "epoch-2": "/content/posts/thejoyrobot/documentation/epoch-2.jpg",
+    "epoch-1": "/content/posts/thejoyrobot/documentation/epoch-1.jpg",
+    "epoch-0": "/content/posts/thejoyrobot/documentation/epoch-0.gif",
+    "epoch-wap": "/content/posts/thejoyrobot/documentation/epoch-wap.jpg",
+    "ie5-win95-epoch2": "/content/posts/thejoyrobot/documentation/ie5-win95-epoch2.jpg",
+    "ie2-win311-epoch1": "/content/posts/thejoyrobot/documentation/ie2-win311-epoch1.jpg",
+    "cello-win311-epoch0": "/content/posts/thejoyrobot/documentation/cello-win311-epoch0.jpg",
+    "neomar-palm-epoch-1": "/content/posts/thejoyrobot/documentation/neomar-palm-epoch-1.jpg",
+};
+
+function pictureUrl(name) { return DOCS.uploaded[name] || LIBRARY[name]; }
+
 var DOCS = (typeof DOCS !== "undefined") ? DOCS : { pages: {}, uploaded: {} };
 
 function T(en, es) { return { en: en, es: es === undefined ? en : es }; }
@@ -47,10 +66,9 @@ function ol(en, es) { return block("list", T(listText(en), listText(es)), "ol");
 
 // rowsEn / rowsEs: arrays of arrays; the first row is the header.
 function table(rowsEn, rowsEs) {
-    // Table cells reach the page unescaped (render_table() in entry_page.c,
-    // every epoch), and epochs 0-1 wrap them into ASCII art, which would split
-    // an &lt; entity across lines. So a table holds no < or > at all: a
-    // placeholder <id> is written {id}, anything else stops the load.
+    // Servers before 1.0.0 write table cells unescaped, so a table holds no
+    // < or > at all: a placeholder <id> is written {id}, anything else stops
+    // the load.
     var esc = function (c) {
         var out = String(c).replace(/<([^<>\s|]+)>/g, "{$1}");
         if (/[<>]/.test(out)) { DOCS.tableErrors = (DOCS.tableErrors || 0) + 1; print("  ! < or > in a table cell: " + out); }
@@ -70,7 +88,7 @@ function terminal(text, shell) { return block("terminal", T(text, text), shell |
 // A screenshot from screenshots/uploaded.json, with a bilingual caption under it.
 // width: 100, 50 or 30 (percent of the column).
 function shot(name, captionEn, captionEs, width) {
-    var path = DOCS.uploaded[name];
+    var path = pictureUrl(name);
     if (!path) {
         print("  ! screenshot not uploaded yet: " + name + " (skipped)");
         return [];
@@ -91,7 +109,7 @@ function relatedPosts() { return block("related-posts", T(""), ""); }
 
 // A raw image block, no caption paragraph: extra is "caption|width|align".
 function imageRaw(name, width, align) {
-    var path = DOCS.uploaded[name];
+    var path = pictureUrl(name);
     if (!path) { print("  ! screenshot not uploaded yet: " + name + " (skipped)"); return []; }
     return block("image", T(path, path), "|" + (width || 100) + "|" + (align || "center"));
 }
@@ -99,7 +117,7 @@ function imageRaw(name, width, align) {
 // A gallery of uploaded screenshots. The media_galleries document it needs
 // is created or updated by upsertPage() once the entry has an _id.
 function gallery(names) {
-    var paths = names.map(function (n) { return DOCS.uploaded[n]; }).filter(Boolean);
+    var paths = names.map(pictureUrl).filter(Boolean);
     if (!paths.length) return [];
     return block("gallery", T(paths.join(";"), paths.join(";")), "");
 }
@@ -254,6 +272,7 @@ function composeHub() {
 // A page's icon, as covers/render.py stores it: bare, like any library
 // picture - each epoch asks for its own size.
 function iconUrl(link) {
+    if (MANIFEST.coverImages[link]) return MANIFEST.coverImages[link];
     return "/content/posts/thejoyrobot/Docs/icon-" + link + ".jpg";
 }
 

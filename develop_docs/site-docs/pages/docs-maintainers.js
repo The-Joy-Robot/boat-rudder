@@ -43,7 +43,7 @@ docPage({ link: "docs-maintainers", blocks: [
     ul([
         "Link: an address on the site, such as <code>/</code>, <code>/blog</code>, <code>/news</code>, <code>/content</code> or <code>/page/about</code>.",
         "Order: items are shown from the lowest number to the highest.",
-        "Enabled: untick it to hide the item without deleting it.",
+        "Enabled: uncheck it to hide the item without deleting it.",
         "Name: the label, one per language.",
     ], [
         "Link: una dirección del sitio, como <code>/</code>, <code>/blog</code>, <code>/news</code>, <code>/content</code> o <code>/page/about</code>.",

@@ -998,13 +998,16 @@ builds, systemd install, TLS certificate generation).
 Features added after the initial home-page MVP (dated history in [../CHANGELOG.md](../CHANGELOG.md)):
 
 - **CMS entries**: `/blog/<link>` and `/page/<link>` served from a MongoDB `entries` collection with a per-language `header` (image, title, summary, date, hide-author) plus an `author_id` reference into `users`, and an ordered `content[]` array of typed blocks. **Drafts** (`enabled: false`) are visible only to signed-in users, marked `[Draft]`.
+- **News**: entries of type `news` at `/news`, `/news/<link>` and `/news/category/<slug>`, next to the blog; an optional *Edition* line per entry, a *Featured news* home layout, and `/content`, an overview of everything published.
+- **Blog comments** from every epoch, with email confirmation, the site's own challenge, moderation and one team reply per comment - see [reference/comments.md](reference/comments.md).
+- **Site search** (`/search`) on every epoch.
 - **Blog listing** (`/blog`), **category-filtered listing** (`/blog/category/<slug>`) with a category bar under the navbar, and the home "Latest Blog Posts" section.
 - **Content block types** (16): `title` (H1-H6), `paragraph` (rich text, `lead`/`note` styles), `image` (size and left/center/right/float-left/float-right alignment), `byline`, `gallery`, `separator`, `link`, `list`, `table`, `code-text`, `terminal`, `youtube-embed`, `social-networks`, `generic`, `related-posts` and `entry-index`, on every epoch. Retro epochs degrade per type rather than dropping the block: `youtube-embed` and, on epochs −1/0, `image` become scannable QR codes, `table` becomes ASCII art (epochs 0-1) or label/value lines (WML).
 - **Server-side syntax highlighting** for `code-text` in 22 languages plus plain text, colored from the theme on epochs 1-3, with line numbers and a reload-based toggle (`?code_lines=off`) for old browsers.
 - **QR codes and short links**: `/qr/<code>` short links keep QR codes small; `/youtube-qr/<id>` and `/image-qr/<code>` epoch-0 pages; WBMP/GIF/Unicode/Latin-1 block renderers.
 - **Gallery**: epoch 3 CSS grid with lightbox (click to open, prev/next, ESC); epochs 1-2 paginated viewer; epochs −1/0 a QR code to the gallery; `/gallery/<id>` public route with a "Back to <entry>" link.
-- **Media admin** (`/dashboard/media`): directory management, drag-and-drop upload, per-author `default` directory, move and bulk delete, `scripts/image-optimizer.sh` (5 variants per image via ImageMagick), paginated grid, media picker modal for the entry editor; under 600px the directory column is a drawer opened from a *Directories* button.
-- **Entry editor** (`/dashboard/entries/<id>/edit`): WYSIWYG-style - a sheet drawn like the published entry where paragraphs and titles are written in place, one context bar for the open block's tools and actions, a settings panel (a drawer on small screens), Enter/Backspace/arrows across blocks, a `/` block menu, Markdown shortcuts, paragraph/heading/list type switching, server-rendered previews (`/dashboard/api/block-preview`) for the other blocks, table grid editor, gallery thumbnail drag-and-drop, drag-and-drop block reorder, publish/autosave toggles.
+- **Media admin** (`/dashboard/media`): directory management, drag-and-drop upload, per-author `default` directory, move and bulk delete, `scripts/image-optimizer.sh` (5 variants per image via ImageMagick), paginated grid, media picker modal for the entry editor; under 600px the directory column is a drawer opened from a *Directories* button. An **image editor** crops, blurs or covers areas, draws, writes text, rotates, adjusts the color and removes the background (rembg or remove.bg), and replaces the original or saves a copy - see [reference/media-admin.md](reference/media-admin.md#9-image-editor).
+- **Entry editor** (`/dashboard/entries/<id>/edit`): WYSIWYG-style - a sheet drawn like the published entry where paragraphs and titles are written in place, one context bar for the open block's tools and actions, a settings panel (a drawer on small screens), Enter/Backspace/arrows across blocks, a `/` block menu, Markdown shortcuts, paragraph/heading/list type switching, server-rendered previews (`/dashboard/api/block-preview`) for the other blocks, table grid editor, gallery thumbnail drag-and-drop, drag-and-drop block reorder, publish/autosave toggles, translation into the site's other languages (Azure AI Translator or a LibreTranslate-compatible server), and a change of author by an Administrador.
 - **Authentication**: login (Argon2id via libsodium), session cookies with a CSRF token, roles Administrador, Autor, Moderador, Observador (read only) and Comentarista (commenters, no dashboard).
 - **Dashboard maintainers**: Categories, Languages, Menu, Users (with a display `name` used as the entry author).
 - **Active menu item**: `--selected` CSS modifier on the nav item matching the current URL, and on the active category in the category bar.
@@ -1017,6 +1020,10 @@ Features added after the initial home-page MVP (dated history in [../CHANGELOG.m
 - **HTTP/0.9**: a genuine simple request gets an RFC 1945 Simple-Response (no status line or headers) in epoch 0; static files keep their headers (Cello).
 - **Analytics**: per-day visit counters by epoch, browser, OS, country (optional GeoLite2) and route, top entries, `/dashboard/analytics` report - see [reference/analytics.md](reference/analytics.md).
 - **Hardening**: configurable anti-DDoS (`ddos_*`), IP-table cleanup thread, `429` for rejected HTTP connections, configurable I/O timeout, accept loop on its own thread for a prompt shutdown.
+- **Extensions** (`/dashboard/settings/extensions`): separate programs that add pages to the dashboard, supervised by the server, updated and restarted with one click - see [reference/extensions.md](reference/extensions.md).
+- **Updates** (`/dashboard/settings/updates`): signed releases installed from the dashboard, with a backup, a health check and rollback - see [reference/scripts.md](reference/scripts.md).
+- **Maintenance mode**: one chosen page in place of the site while it is being worked on.
+- **Bounded shutdown**: every wait together, for MongoDB, HTTPS connections and extensions, takes 8 s at most.
 - **Operations**: `install` keeps the host's `settings.conf` and certificates, merges `html/`, installs logrotate and GeoLite2.
 
 ## 9. Roadmap (not yet implemented)
@@ -1025,10 +1032,9 @@ Next versions, in order of priority:
 
 1. **RSS / JSON feeds**: notifications of new news and blog entries through RSS and JSON feeds.
 2. **News and blog API** for client applications.
-3. **Image editor** in the media library: crop, draw, highlight, rotate, color.
-4. **RealPlayer video server**.
-5. **Micro-BBS**: content and comments through a micro bulletin board system.
-6. **IRC chat**.
+3. **RealPlayer video server**.
+4. **Micro-BBS**: content and comments through a micro bulletin board system.
+5. **IRC chat**.
 
 Also pending:
 
@@ -1052,4 +1058,4 @@ Also pending:
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

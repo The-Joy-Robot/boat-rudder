@@ -26,6 +26,7 @@ var MANIFEST = {
                     "Boat Rudder es un servidor web y gestor de contenidos que muestra el mismo sitio a todos los navegadores jamás hechos, desde los de texto de 1991 y los teléfonos WAP hasta los actuales. Su documentación viene en dos guías; elige la que corresponde a lo que viniste a hacer."),
                 sep(),
                 h2("User guide", "Guía de usuario"),
+                imageRaw("icon-hub-user-guide", 30, "float-right"),
                 p(
                     "<strong>For editors and administrators.</strong> You write pages, blog posts and news, upload pictures, moderate comments or look after the site's appearance, users and statistics - all from the dashboard, in the browser, without touching code.",
                     "<strong>Para editores y administradores.</strong> Escribes páginas, posts y noticias, subes imágenes, moderas comentarios o cuidas la apariencia, los usuarios y las estadísticas del sitio, todo desde el panel, en el navegador y sin tocar código."),
@@ -44,6 +45,7 @@ var MANIFEST = {
                   "&gt;&gt; " + a("/page/docs-guide", "<strong>Abrir la guía de usuario</strong>")),
                 sep(),
                 h2("Developer guide", "Guía de desarrollador"),
+                imageRaw("icon-hub-dev-guide", 30, "float-right"),
                 p(
                     "<strong>For whoever installs, runs or changes Boat Rudder.</strong> You build it from source, configure the server and the database, deploy it behind HTTPS, or add a block type, a route or an extension in C.",
                     "<strong>Para quien instala, opera o modifica Boat Rudder.</strong> Lo compilas desde el código, configuras el servidor y la base de datos, lo despliegas con HTTPS o agregas un tipo de bloque, una ruta o una extensión en C."),
@@ -124,6 +126,11 @@ var MANIFEST = {
     // guide: which guide the page belongs to. title and summary: the page's
     // header, its index line and its neighbors' previous / next links.
     pages: {},
+
+    // Pages whose icon is another picture of the media library.
+    coverImages: {
+        "docs-what-is": "/content/posts/thejoyrobot/Docs/icon-docs-boat-rudder-logo.jpg",
+    },
 
     // Pages with an icon (header.image_url): the picture beside them in the
     // guide indexes, /content and search results. Drawn in covers/icons.py,

@@ -13,6 +13,7 @@ The site must use the theme the docs are shot in (dark); the script sets it
 through /theme/set before shooting.
 """
 import argparse
+import math
 import os
 import re
 import subprocess
@@ -339,11 +340,114 @@ def guide_media_library(s):
     s.page.locator("#media-directory-label_" + news_dir_id()).click()
     s.page.wait_for_timeout(1500)
     s.shot("guide-media-library", [
-        {"sel": tag_parent(s, ".boat-rudder-media__dir-item", "dirs"), "pos": "inside", "dx": 150, "inset": 3},
-        {"sel": "#drop-zone", "pos": "inside", "dx": 380, "inset": 2},
-        {"sel": tag_parent(s, "#btn-media-copy", "tools"), "pos": "inside", "dx": 380, "dy": 4, "inset": 2},
-        {"sel": "#media-content-dynamically", "pos": "inside", "dx": 250, "dy": 50, "inset": 2},
+        {"sel": tag_parent(s, ".boat-rudder-media__dir-item", "dirs"), "pos": "inside", "dx": 150, "dy": 300, "inset": 3},
+        {"sel": "#drop-zone", "pos": "inside", "dx": 380, "inset": 3},
+        {"sel": tag_parent(s, "#btn-media-copy", "tools"), "inset": 3},
+        {"sel": "#media-search", "inset": -3, "pos": "right", "dx": -48},
+        {"sel": "#media-content-dynamically", "pos": "inside", "dx": 330, "dy": 60, "inset": 3},
     ], clip={"x": 230, "y": 76, "width": 980, "height": 760})
+
+
+# The picture opened in the image editor's captures. Nothing is saved: the page
+# is left with the changes undone.
+SAMPLE_PICTURE = os.environ.get("DOCS_SAMPLE_PICTURE", "20261217_093647.jpg")
+
+
+def pick_picture(s, first=False):
+    """The media library with SAMPLE_PICTURE - or the first one of its folder,
+    which needs no scrolling to be seen - checked."""
+    dir_id = mongo(f'print(db.media.findOne({{name:"{SAMPLE_PICTURE}"}}).dir_id.toHexString())')
+    s.goto("/dashboard/media", 600)
+    s.page.locator("#media-directory-label_" + dir_id).click()
+    s.page.wait_for_timeout(1500)
+    photo = s.page.locator(".boat-rudder-media__photo", has_text="" if first else SAMPLE_PICTURE).first
+    photo.locator("[type=checkbox]").check()
+    photo.evaluate("el => el.setAttribute('data-docmark', 'picked')")
+
+
+def image_editor(s, tool):
+    """Open SAMPLE_PICTURE in the image editor, with one of its tools."""
+    pick_picture(s)
+    s.page.locator("#btn-media-edit").click()
+    s.page.wait_for_function("() => document.querySelector('#image-editor').imageEditor?.canvas")
+    s.page.locator(f"#image-editor button[data-tool={tool}]").click()
+    s.page.wait_for_timeout(500)
+
+
+def picture_drag(s, points):
+    """Press, move through the points and release; each is a fraction of the
+    picture's width and height. One point is a click."""
+    r = s.page.locator("#image-editor [data-part=wrap]").bounding_box()
+    at = [(r["x"] + x * r["width"], r["y"] + y * r["height"]) for x, y in points]
+    s.page.mouse.move(*at[0])
+    s.page.mouse.down()
+    for x, y in at[1:]:
+        s.page.mouse.move(x, y, steps=6)
+    s.page.mouse.up()
+    s.page.wait_for_timeout(200)
+
+
+def editor_field(s, field, value):
+    s.page.evaluate("""([field, value]) => {
+        const el = document.querySelector(`#image-editor [data-field=${field}]`);
+        if (el.type === 'checkbox') el.checked = value; else el.value = value;
+        el.dispatchEvent(new Event('input', {bubbles: true}));
+        el.dispatchEvent(new Event('change', {bubbles: true}));
+    }""", [field, value])
+
+
+def editor_shot(s, name, marks=None):
+    """The dialog is in the browser's top layer: callouts must go inside it."""
+    s.page.mouse.move(2, 2)
+    s.page.wait_for_timeout(300)
+    s.shot(name, marks, clip={"x": 0, "y": 0, "width": 1440, "height": 900}, root="#image-editor")
+
+
+def guide_image_editor_open(s):
+    pick_picture(s, first=True)
+    s.shot("guide-image-editor-open", [
+        {"sel": '[data-docmark="picked"]', "inset": -3},
+        {"sel": "#btn-media-edit", "pos": "above", "inset": -4, "dy": -4},
+    ], clip={"x": 230, "y": 76, "width": 980, "height": 520})
+
+
+def guide_image_editor(s):
+    image_editor(s, "crop")
+    picture_drag(s, [(0.14, 0.12), (0.86, 0.80)])
+    editor_shot(s, "guide-image-editor", [
+        {"sel": "#image-editor .boat-rudder-image-editor__tools", "inset": 1, "pos": "inside", "dx": 1000},
+        {"sel": "#image-editor [data-panel=crop]", "inset": 1, "pos": "inside", "dx": 1150},
+        {"sel": "#image-editor [data-part=crop]", "inset": -4},
+        {"sel": "#image-editor [data-action=undo]", "inset": -2, "pos": "right", "dx": 44},
+        {"sel": "#image-editor [data-action=copy]", "inset": -2, "pos": "below"},
+        {"sel": "#image-editor [data-action=replace]", "inset": -2, "pos": "below"},
+    ])
+
+
+def guide_image_editor_blur(s):
+    image_editor(s, "blur")
+    picture_drag(s, [(0.272, 0.284), (0.768, 0.328)])
+    editor_shot(s, "guide-image-editor-blur")
+
+
+def guide_image_editor_draw(s):
+    image_editor(s, "mark")
+    editor_field(s, "mark-size", "50")
+    picture_drag(s, [(0.175, 0.367), (0.43, 0.363)])
+    s.page.locator("#image-editor button[data-tool=pen]").click()
+    editor_field(s, "pen-size", "24")
+    picture_drag(s, [(0.548 + 0.10 * math.cos(a / 10), 0.55 + 0.15 * math.sin(a / 10)) for a in range(64)])
+    editor_shot(s, "guide-image-editor-draw")
+
+
+def guide_image_editor_text(s):
+    image_editor(s, "text")
+    editor_field(s, "text-size", "160")
+    editor_field(s, "text-bold", True)
+    editor_field(s, "text-box", True)
+    picture_drag(s, [(0.20, 0.76)])
+    s.page.keyboard.type("Mosaic, 1993", delay=20)
+    editor_shot(s, "guide-image-editor-text")
 
 
 def news_dir_id():
@@ -453,7 +557,8 @@ def guide_extensions(s):
     s.goto("/dashboard/settings/extensions", 500)
     # Only ARK is shown: the documentation uses it as the example extension.
     s.page.evaluate("""() => document.querySelectorAll('tr').forEach(tr => {
-        if (/newsbot/i.test(tr.textContent)) tr.remove(); })""")
+        const name = tr.querySelector('td code');
+        if (name && name.textContent !== 'ark') tr.remove(); })""")
     s.shot("guide-extensions", clip=content_clip(s, 76, 340))
 
 
@@ -474,6 +579,8 @@ CAPTURES = [
     guide_visitor_navbar, guide_visitor_home, guide_visitor_content, guide_visitor_search,
     guide_login, guide_dashboard_menu, guide_home_settings, guide_home_featured,
     guide_languages, guide_translation_settings, guide_editor_spanish, guide_media_library,
+    guide_image_editor_open, guide_image_editor, guide_image_editor_blur, guide_image_editor_draw,
+    guide_image_editor_text,
     guide_categories, guide_menu, guide_menu_form, guide_comments, guide_comment_settings,
     guide_themes, guide_customizer, guide_site_name, guide_favicon, guide_fonts,
     guide_epoch_preview, guide_browser_rules, guide_users, guide_user_form, guide_analytics,

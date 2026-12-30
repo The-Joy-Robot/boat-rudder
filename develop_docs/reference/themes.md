@@ -449,4 +449,4 @@ All settings routes are epoch 3 and **admin only**.
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

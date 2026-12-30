@@ -89,11 +89,12 @@ docPage({ link: "docs-architecture", blocks: [
         "mailer_start(), category_ranking_start()\n" +
         "while (running) sleep(1)\n" +
         "\n" +
-        "category_ranking_stop() -> mailer_stop() -> extensions_stop() -> wap_gateway_stop()\n" +
-        "  -> server_stop() -> geoip_cleanup() -> translator_cleanup() -> mongodb_manager_cleanup()", ""),
+        "extensions_stop_begin() -> category_ranking_stop() -> mailer_stop()\n" +
+        "  -> extensions_stop() -> wap_gateway_stop()\n" +
+        "  -> server_stop() -> geoip_cleanup() -> translator_cleanup()", ""),
     p(
-        "<code>server_stop()</code> waits up to 10 seconds for TLS connections still in flight before freeing the TLS context, so a handshake never runs on freed memory. Each connection is bounded by <code>connection_io_timeout_secs</code> per read or write, which keeps that wait short.",
-        "<code>server_stop()</code> espera hasta 10 segundos a las conexiones TLS en curso antes de liberar el contexto TLS, así ningún handshake corre sobre memoria liberada. Cada conexión está acotada por <code>connection_io_timeout_secs</code> por lectura o escritura, lo que mantiene corta esa espera."),
+        "<code>server_stop()</code> waits up to 3 seconds for TLS connections still in flight. If one is still open after that, the process ends without freeing the memory it uses. All the waits of a shutdown together, the extensions' included, take 8 seconds at most, under the 10 that systemd allows.",
+        "<code>server_stop()</code> espera hasta 3 segundos a las conexiones TLS en curso. Si alguna sigue abierta después, el proceso termina sin liberar la memoria que esa conexión usa. Todas las esperas del cierre, incluida la de las extensiones, suman 8 segundos como máximo, por debajo de los 10 que permite systemd."),
 
     h2("Security, by design", "Seguridad, por diseño"),
     ul([

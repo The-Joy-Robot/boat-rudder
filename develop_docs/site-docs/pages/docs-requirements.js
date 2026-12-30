@@ -28,7 +28,7 @@ docPage({ link: "docs-requirements", blocks: [
         ["libmongoc 1.x and libbson", "Yes", "Every read and write of content"],
         ["libsodium", "Yes", "Argon2id password hashes, session tokens"],
         ["libqrencode", "Yes", "QR codes that replace videos and galleries on old browsers"],
-        ["libcurl", "Yes", "Outgoing mail (comment confirmation) over SMTP"],
+        ["libcurl", "Yes", "Outgoing mail (comment confirmation) over SMTP, Azure translation, background removal in the image editor"],
         ["libm", "Yes", "Image scaling"],
         ["libmaxminddb", "No", "Country of each visit in analytics; without it every country is Unknown"],
     ], [
@@ -38,7 +38,7 @@ docPage({ link: "docs-requirements", blocks: [
         ["libmongoc 1.x y libbson", "Sí", "Toda lectura y escritura de contenido"],
         ["libsodium", "Sí", "Hashes Argon2id de contraseñas, tokens de sesión"],
         ["libqrencode", "Sí", "Códigos QR que reemplazan videos y galerías en navegadores antiguos"],
-        ["libcurl", "Sí", "Correo saliente (confirmación de comentarios) por SMTP"],
+        ["libcurl", "Sí", "Correo saliente (confirmación de comentarios) por SMTP, traducción con Azure, quitar el fondo en el editor de imágenes"],
         ["libm", "Sí", "Escalado de imágenes"],
         ["libmaxminddb", "No", "País de cada visita en las analíticas; sin ella todos los países son Unknown"],
     ]),

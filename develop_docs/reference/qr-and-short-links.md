@@ -107,4 +107,4 @@ LAN address or through a proxy, but the phone scanning the code is on the public
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

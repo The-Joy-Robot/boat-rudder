@@ -255,6 +255,11 @@ Each visual component has one HTML template per epoch, named `<component>_epoch<
   as `×` or an accented Spanish letter would otherwise get padded as if it were two characters
   wide, and every column after it would drift out of alignment.
 
+  Cells are plain text on every epoch: `html_safe_text()` escapes the block before it is split,
+  so a `<b>` typed in a cell shows as written. Character references are kept - `&#124;` is how a
+  cell holds a `|`, and md-to-post writes them - and `utf8_width()` counts one as one column. On
+  WML it also doubles `$`, which would start a variable reference.
+
   WML has a real `<table>` in its DTD, but it is unusable on a phone screen for this data: its
   `columns` attribute is a fixed count with no wrapping or width control at all, so a several-
   column row renders as one very long line the reader has to scroll horizontally to read -
@@ -267,7 +272,7 @@ Each visual component has one HTML template per epoch, named `<component>_epoch<
   back this path - the label/value pairing has no fixed shape to hang a template on, so the
   markup is built directly in C for this one case. See "Content block types" below for the full
   list and the epochs each one covers.
-- `dashboard/media/` - templates for the `/dashboard/media` admin page: `media_epoch3.html`, `media-directory-container_epoch3.html`, `media-directory_epoch3.html`, `item-photo_epoch3.html`, `media-modal_epoch3.html`.
+- `dashboard/media/` - templates for the `/dashboard/media` admin page: `media_epoch3.html`, `media-directory-container_epoch3.html`, `media-directory_epoch3.html`, `item-photo_epoch3.html`, `media-modal_epoch3.html`, `image-editor_epoch3.html`.
 
 `%s` placeholders are resolved with `printf`-family formatting, so any literal `%` in a template
 that is itself used as a format string must be written as `%%`. Templates that are only ever
@@ -391,8 +396,8 @@ interprets those two fields differently:
 
 | Type | `text` | `extra_data` | Epochs |
 |---|---|---|---|
-| `title` | heading text | heading level `1`-`6` (anything else = `2`) | -1..3 |
-| `paragraph` | rich text (stored as HTML) | style variant: `lead` / `note` (validated modifier) | -1..3 |
+| `title` | heading text, plain | heading level `1`-`6` (anything else = `2`) | -1..3 |
+| `paragraph` | rich text (stored as HTML, filtered by `html_safe_rich()`: [security.md](security.md#what-writers-can-publish)) | style variant: `lead` / `note` (validated modifier) | -1..3 |
 | `byline` | author | date | -1..3 |
 | `image` | image base URL, per language: an empty one is English's (`cms_entries.c` falls back to `text.en` for an image block) | `"<caption>\|<width>\|<align>"`, align incl. `float-left`/`float-right` (see below) | -1..3 |
 | `gallery` | `;`-separated image URLs | `media_galleries._id` | -1..3 |
@@ -404,7 +409,7 @@ interprets those two fields differently:
 | `terminal` | a shell session: commands after their prompt, and their output | shell: `""` Linux / Unix, `dos`, `powershell` - see [Terminal block](#terminal-block) | -1..3 |
 | `youtube-embed` | caption / link label | watch/short/embed URL, normalized to `/embed/<id>` | -1..3 |
 | `social-networks` | display name (falls back to the icon name) | `"<icon>\|<url>"` | -1..3 |
-| `generic` | raw HTML passthrough | unused | -1..3 |
+| `generic` | raw HTML, as written only in an Administrador's entry | unused | 0..3 (WML omits it) |
 | `related-posts` | unused | `""` (automatic), `"<id>"` or `"<left id>\|<right id>"` - see [Related-posts block](#related-posts-block) | -1..3 |
 | `entry-index` | unused | up to 20 entry ids, in order, joined by `\|` - see [Entry-index block](#entry-index-block) | -1..3 |
 
@@ -1259,4 +1264,4 @@ built with `buildPageWebSiteAtUrl(…, "/search")`, so no menu item is highlight
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

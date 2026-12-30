@@ -256,4 +256,4 @@ All keys are documented in [configuration.md](configuration.md#wap-gateway):
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

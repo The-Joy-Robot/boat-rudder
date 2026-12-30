@@ -67,11 +67,11 @@ docPage({ link: "docs-style-guide", blocks: [
         ["Resources (FIO)", "Every descriptor, socket and SSL handle is closed on every path - that is what cleanup: is for. Every blocking wait a shutdown depends on has a timeout."],
     ], [
         ["Área", "Regla"],
-        ["Memoria (MEM)", "Comprobá cada malloc, calloc y realloc. Liberá exactamente una vez; pon un puntero en NULL después de liberarlo si otro camino podría liberarlo de nuevo. Indicá en el encabezado quién es dueño de lo que devuelve una función."],
-        ["Cadenas (STR)", "Nada de strcpy, strcat, sprintf ni gets. snprintf, o memcpy con una longitud verificada. Medí con sizeof(buf), nunca con un número repetido. Después de strncpy, termina la cadena a mano."],
-        ["Enteros (INT)", "size_t para tamaños e índices. Comprobá desbordamientos antes de la aritmética que dimensiona un búfer. Comprobá los tamaños del cliente contra http_constants.h antes de reservar memoria, y responde 413 o 431; nunca trunques en silencio."],
-        ["Límites (ARR, EXP)", "Una ruta armada a partir de una URL debe resolverse dentro de la raíz antes de open(). Comprobá todo puntero que pueda ser NULL (valores de encabezados, malloc, fopen, getenv): value && value[0]."],
-        ["Errores (ERR)", "Comprobá cada valor de retorno. 0 es éxito, -1 es error. Registrá antes de fallar, con el nombre de la función y el valor."],
+        ["Memoria (MEM)", "Comprueba cada malloc, calloc y realloc. Libera exactamente una vez; pon un puntero en NULL después de liberarlo si otro camino podría liberarlo de nuevo. Indica en el encabezado quién es dueño de lo que devuelve una función."],
+        ["Cadenas (STR)", "Nada de strcpy, strcat, sprintf ni gets. snprintf, o memcpy con una longitud verificada. Mide con sizeof(buf), nunca con un número repetido. Después de strncpy, termina la cadena a mano."],
+        ["Enteros (INT)", "size_t para tamaños e índices. Comprueba desbordamientos antes de la aritmética que dimensiona un búfer. Comprueba los tamaños del cliente contra http_constants.h antes de reservar memoria, y responde 413 o 431; nunca trunques en silencio."],
+        ["Límites (ARR, EXP)", "Una ruta armada a partir de una URL debe resolverse dentro de la raíz antes de open(). Comprueba todo puntero que pueda ser NULL (valores de encabezados, malloc, fopen, getenv): value && value[0]."],
+        ["Errores (ERR)", "Comprueba cada valor de retorno. 0 es éxito, -1 es error. Registra antes de fallar, con el nombre de la función y el valor."],
         ["Hilos (CON)", "El estado compartido tiene un mutex y un comentario que dice qué protege. El estado por petición es local al hilo. Secciones críticas chicas; nada de E/S con un lock tomado."],
         ["Recursos (FIO)", "Todo descriptor, socket y handle SSL se cierra en todos los caminos: para eso está cleanup:. Toda espera bloqueante de la que dependa un apagado tiene un tiempo límite."],
     ]),
@@ -92,7 +92,7 @@ docPage({ link: "docs-style-guide", blocks: [
     ]),
     p(
         "Validate a name against a whitelist before it reaches the filesystem (<code>theme_key_is_valid()</code>, <code>sanitize_asset_filename()</code>). Proxy headers are believed only from <code>trusted_proxies</code> - never add a new trust this header path without the same check. Redirect targets taken from a request must be site-relative.",
-        "Validá un nombre contra una lista blanca antes de que llegue al sistema de archivos (<code>theme_key_is_valid()</code>, <code>sanitize_asset_filename()</code>). Los encabezados de proxy se creen solo desde <code>trusted_proxies</code>; nunca agregues otro camino de confiar en este encabezado sin la misma comprobación. Los destinos de redirección tomados de una petición deben ser relativos al sitio."),
+        "Valida un nombre contra una lista blanca antes de que llegue al sistema de archivos (<code>theme_key_is_valid()</code>, <code>sanitize_asset_filename()</code>). Los encabezados de proxy se creen solo desde <code>trusted_proxies</code>; nunca agregues otro camino de confiar en este encabezado sin la misma comprobación. Los destinos de redirección tomados de una petición deben ser relativos al sitio."),
 
     h2("Project rules", "Reglas del proyecto"),
     ul([
@@ -120,7 +120,7 @@ docPage({ link: "docs-style-guide", blocks: [
         "AddressSanitizer: compiledebug links it, so run your change under rundebug - especially parsing and memory code.",
         "Static analysis: cppcheck or clang-tidy with cert-*, bugprone-* and clang-analyzer-* for periodic audits.",
     ], [
-        "Advertencias: toda compilación usa -Wall -Wextra -Wpedantic. Corregí las advertencias; no las silencies.",
+        "Advertencias: toda compilación usa -Wall -Wextra -Wpedantic. Corrige las advertencias; no las silencies.",
         "AddressSanitizer: compiledebug lo enlaza, así que prueba tu cambio con rundebug, sobre todo el código de análisis y de memoria.",
         "Análisis estático: cppcheck o clang-tidy con cert-*, bugprone-* y clang-analyzer-* en auditorías periódicas.",
     ]),

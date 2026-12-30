@@ -64,6 +64,7 @@ char *entries_admin_rows(int epoch, const char *lang, const char *type_filter,
 
     cms_get_admin_entries(lang, type_filter, created_by_hex, unpublished_only,
                           &items, &item_count);
+    cms_blog_list_escape(items, item_count, epoch);
 
     if (item_count == 0) {
         char *empty_tpl = load_template("dashboard/entries/list-empty_epoch%d.html", epoch);

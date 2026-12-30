@@ -9,6 +9,7 @@
 #include "../../utils/generate_url_theme.h"
 #include "../../utils/read_file.h"
 #include "../../utils/template_utils.h"
+#include "../../utils/html_safe.h"
 #include "../../utils/text_excerpt.h"
 #include <stdbool.h>
 #include <stdlib.h>
@@ -54,10 +55,12 @@ static char *render_item(int epoch, const char *item_tpl, const BlogCardStyle *s
             ? category_tags_render_list(item->category_links, item->category_names,
                                         item->category_count, epoch)
             : strdup("");
-        if (author && middle) {
+        char *image = item->header_image_url && item->header_image_url[0]
+            ? html_safe_url(item->header_image_url, epoch) : strdup("");
+        if (author && middle && image) {
             // A page isn't dated content (see entry_page()), so no date.
             BlogCard card = {
-                .url = url_enc, .image_url = item->header_image_url, .title = title,
+                .url = url_enc, .image_url = image, .title = title,
                 .text = summary, .author = author, .middle_html = middle,
                 .date = section ? item->header_date : "",
                 .compact = !section,
@@ -66,6 +69,7 @@ static char *render_item(int epoch, const char *item_tpl, const BlogCardStyle *s
         }
         free(author);
         free(middle);
+        free(image);
     } else if (url_enc && title && summary) {
         const char *meta = section ? item->header_date : "";
         row = render_template(item_tpl, url_enc, title, meta, summary, "");

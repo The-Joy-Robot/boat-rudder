@@ -93,6 +93,8 @@ cambiarlas desde el panel.
 - Borradores, guardado automático y traducción de una entrada a los demás idiomas del sitio
 - Una biblioteca de medios que crea, a partir de una sola subida, todos los tamaños que necesita
   cada época (JPEG para navegadores modernos, GIF pequeños para los antiguos)
+- Un editor de imágenes en la biblioteca: recortar, ocultar zonas sensibles, dibujar, escribir texto,
+  rotar, ajustar el color y quitar el fondo
 
 **Para quienes administran**
 
@@ -101,7 +103,8 @@ cambiarlas desde el panel.
   de página, fuentes y CSS
 - Una vista previa de cualquier página tal como la muestra cada época, sin hardware antiguo
 - Actualizaciones firmadas desde el panel, con vuelta atrás
-- Extensiones: programas aparte que agregan sus propias páginas al panel
+- Extensiones: programas aparte que agregan sus propias páginas al panel, y se actualizan y
+  reinician con un clic
 
 **Por dentro**
 
@@ -162,10 +165,9 @@ Lo que viene, en orden de prioridad:
 
 1. Feeds RSS y JSON
 2. Una API de noticias y blog para aplicaciones cliente
-3. Un editor de imágenes en la biblioteca de medios: recorte, dibujo, remarcado, rotación y color
-4. Un servidor de video RealPlayer
-5. Contenido y comentarios mediante un Micro-BBS
-6. Chat por IRC
+3. Un servidor de video RealPlayer
+4. Contenido y comentarios mediante un Micro-BBS
+5. Chat por IRC
 
 ## Estructura del proyecto
 

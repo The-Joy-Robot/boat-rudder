@@ -19,10 +19,13 @@
 // Returns 0 on success, -1 on failure (logged via LOG_ERROR). The server
 // keeps running on failure - only /login and /dashboard degrade to a 503
 // error page (see src/modules/error/error.c).
+//
+// The pool lives until the process ends, on purpose: destroying it tells
+// MongoDB to end its sessions, which waits 30 s when the database is down,
+// and connection threads still running at shutdown may be using a client.
+// The sockets close with the process; the server expires the sessions.
 int mongodb_manager_init(const char *uri, const char *db_name);
 
-// Destroys the client pool. Called once from main() during shutdown.
-void mongodb_manager_cleanup(void);
 
 // Returns 1 if mongodb_manager_init() succeeded, 0 otherwise.
 int mongodb_manager_is_ready(void);

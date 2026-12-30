@@ -134,6 +134,7 @@ title `{{SITE_NAME}} - Dashboard`.
 | `POST` | `/dashboard/comments/commenter/<id>/block` · `/unblock` · `/block-delete` | E3, A | `cms_comments_block()` | Block (and delete everything from) a commenter's email |
 | `POST` | `/dashboard/settings/comments` | E3, A | `cms_update_comments_enabled()` | Field `comments_enabled`; can't turn on without mail |
 | `POST` | `/dashboard/settings/translation` | E3, A | `cms_update_translate_settings()` | Fields `translate_provider` (`""`/`azure`/`local`), `translate_azure_key` (empty keeps the stored one), `translate_azure_key_clear`, `translate_azure_region` (letters, digits, dashes), `translate_local_url`, `translate_local_key`; `302 /dashboard/settings#translation`, or the page with the reason |
+| `POST` | `/dashboard/settings/background-removal` | E3, A | `cms_update_cutout_settings()` | Fields `cutout_provider` (`""`/`rembg`/`removebg`), `cutout_rembg_url` (`http://` or `https://`; empty means `http://localhost:7000`), `cutout_removebg_key` (empty keeps the stored one), `cutout_removebg_key_clear`; `302` back to `#background-removal`, or the page with the error |
 | `POST` | `/dashboard/settings/mail/test` | E3, A | `mailer_enqueue()` | Test email to the admin's own address; `302 /dashboard/settings?mail=queued\|no-email\|failed#comments` |
 | `GET` | `/dashboard/categories` | E3, A+Au | `categories_admin_list()` | Edit / Delete buttons only for **A** |
 | `GET`/`POST` | `/dashboard/categories/new` | E3, A+Au | `categories_admin_form()` / `cms_create_category()` | Fields `name_<lang>` |
@@ -191,8 +192,10 @@ All **E3, A**. Detailed behavior in [themes.md](themes.md) and [fonts.md](fonts.
 | `POST` | `/dashboard/settings/updates/install` | `confirm_password()`, `updates_admin_request("install")` | Fields `password` (the admin's, again) and `version` (a signed release newer than the running one, from the last check). Queues the request and starts the updater (`systemd-run`); `302` back, or with `?error=password\|busy\|version\|unavailable\|launch` |
 | `POST` | `/dashboard/settings/updates/rollback` | `confirm_password()`, `updates_admin_request("rollback")` | Field `password`. Undoes the update that installed the running version; `302` back, or `?error=…` (`rollback` when there is none) |
 | `GET` | `/dashboard/api/updates/progress` | `updates_admin_progress_json()` | `{id, state, stage, message, log}` of the last run - `state`: `none`, `queued`, `running`, `done`, `failed`, `rolled-back`; `log` the tail of `.boat-rudder/last-run.log`. Polled by `html/assets/js/updates.js` |
-| `GET` | `/dashboard/settings/extensions` | `extensions_rescan()`, `extensions_admin_page()` | Admin. Every extension in `extensions/`, its state and Enable/Disable ([extensions.md](extensions.md)); query `error` shows a message |
+| `GET` | `/dashboard/settings/extensions` | `extensions_rescan()`, `extensions_admin_page()` | Admin. Every extension in `extensions/`, its installed version, state with the running version, and Open, Restart/Update, Enable/Disable ([extensions.md](extensions.md)); query `error` shows a message |
 | `POST` | `/dashboard/settings/extensions/<name>/enable` · `/disable` | `extensions_set_enabled()` | Admin. Stores the choice and starts/stops the process; `302` back, or with `?error=` for an unknown/unusable extension or a DB error |
+| `POST` | `/dashboard/settings/extensions/<name>/restart` | `extensions_restart()` | Admin. Re-reads `extensions/` and replaces the process with the installed version (*Restart* / *Update to x.y.z*); `302` back, or with `?error=` when unknown, disabled or unusable |
+| `GET` | `/dashboard/api/extensions` | `extensions_admin_status_json()` | Admin. `{changing, rows}`: the table's rows as HTML, and whether one is starting or stopping. No rescan. Polled by `html/assets/js/extensions.js` |
 | `GET` `HEAD` `POST` | `/dashboard/ext/<name>/…` | `serve_extension()` → `extensions_forward()` | Any signed-in role, epoch 3 (dashboard guard, CSRF on POST, viewer's POSTs refused). Forwarded to the enabled extension `<name>`; `404` when unknown or disabled, `503` when not running or no answer, `502` on a malformed answer ([extensions.md](extensions.md#5-protocol-1)) |
 | `GET` | `/dashboard/settings/fonts` | `fonts_admin_list()` | Query `error` shows a message |
 | `POST` | `/dashboard/settings/fonts/upload` | `cms_add_font()` | Multipart `name`, `file` (`.ttf/.otf/.woff/.woff2`) |
@@ -212,9 +215,9 @@ Guards **S+R** and **Own** on every route except `block-preview` and `translate`
 | Method | Path | Handler | Response |
 |---|---|---|---|
 | `POST` | `/dashboard/api/entries/<id>/meta` | `cms_update_entry_meta()` | `{ok}` - fields `link`, `type`, `enabled`, `categories` (repeated). For an author `type` is always forced to `blog` |
-| `POST` | `/dashboard/api/entries/<id>/header` | `cms_update_entry_header()` | `{ok}` - image, date, hide-author, `title_<lang>`, `summary_<lang>` |
-| `POST` | `/dashboard/api/entries/<id>/content` | `cms_update_entry_content()` + `cms_upsert_media_gallery()` | `{ok, ids:[…]}` - the block ids, including any minted for blocks sent without one |
-| `POST` | `/dashboard/api/entries/<id>/blocks` | `cms_add_entry_content_block()` | `{ok, block_id, html}` - the new block's editor markup |
+| `POST` | `/dashboard/api/entries/<id>/header` | `cms_update_entry_header()` | `{ok}` - image, date, hide-author, `title_<lang>`, `summary_<lang>`, `author_id` (admin only) |
+| `POST` | `/dashboard/api/entries/<id>/content` | `cms_update_entry_content()` + `cms_upsert_media_gallery()` | `{ok, ids:[…]}` - the block ids, including any minted for blocks sent without one. `403` when an Autor adds a `generic` block; one already stored is saved as it was |
+| `POST` | `/dashboard/api/entries/<id>/blocks` | `cms_add_entry_content_block()` | `{ok, block_id, html}` - the new block's editor markup. `403` for a `generic` block from an Autor |
 | `POST` | `/dashboard/api/entries/<id>/blocks/<block-id>/delete` | `cms_remove_entry_content_block()` | `{ok}` |
 | `GET` | `/dashboard/api/entries/lookup` | `related_posts_lookup_json()` | `{"ok":true,"items":[{"id","title","date"}]}` - the picker of the related-posts and entry-index blocks: published blog entries by title (`q`) or by id (`ids`), never `exclude`. Guard **S** only |
 | `GET` | `/dashboard/api/session` | `request_csrf_token()` | `{"ok":true,"csrf":"<token>"}` - the session is open, and its CSRF token (guard **S** only: `401` JSON without one). The entry editor polls it and fetches the token again after the writer signs in in another tab |
@@ -228,7 +231,8 @@ Errors are plain text. Detailed in [media-admin.md](media-admin.md).
 
 | Method | Path | Handler | Response |
 |---|---|---|---|
-| `GET` | `/dashboard/api/media/contents` | `cms_get_media_items()` + `media_admin_render_items()` | JSON-wrapped HTML; query `directory`, `start`, `end` (page = `MEDIA_PAGE_SIZE` = 36) |
+| `GET` | `/dashboard/api/media/contents` | `cms_get_media_items()` + `media_admin_render_items()` | JSON-wrapped HTML; query `directory`, `start`, `end` (page = `MEDIA_PAGE_SIZE` = 36), or `q` to search every directory with `cms_search_media_items()` |
+| `GET` | `/dashboard/api/media/item` | `cms_get_media_item_by_url()` + `media_admin_render_items()` | JSON-wrapped HTML, one photo card; query `url` (as stored in entries); `404` not in the library, or another author's |
 | `GET` | `/dashboard/api/media/directory/item` | `media_admin_render_directory_item()` | JSON-wrapped HTML; query `id` |
 | `GET` | `/dashboard/api/media/modal` | `media_admin_modal()` | **HTML** - picker modal, newest uploads first; `?browse=1` (theme customizer) hides *Use selected* |
 | `POST` | `/dashboard/api/media/directory` | `cms_create_media_directory()` + `mkdir` | Field `newpath` (3-60 chars `[A-Za-z0-9_-]`, else `400`); always the caller's own; duplicate name `409` |
@@ -237,6 +241,8 @@ Errors are plain text. Detailed in [media-admin.md](media-admin.md).
 | `POST` | `/dashboard/api/media/delete` | `cms_delete_media()` + unlink of every size variant | Field `ids` (comma-separated). **OwnMedia** per item; `403` if none was allowed |
 | `POST` | `/dashboard/api/media/move` | `cms_move_media()` + `rename()` of every variant | Fields `ids` (comma-separated), `dest_dir`; **OwnMedia** on the destination and per item, and only between directories of the item's own author; plain-text result |
 | `POST` | `/dashboard/api/media/upload` | file write + `scripts/image-optimizer.sh` + `cms_insert_media()` | `{ok, filename, dir_id}`; multipart `file` (JPEG/PNG/GIF/WebP by magic bytes, else `415`; stored under that format's extension whatever the name said), `media-directory-selected` (empty → author's `default` directory; another author's: **OwnMedia** - an Administrador uploads into it, the file landing in that author's `posts/<username>/` tree and the item recorded as theirs; an Autor gets `403`) |
+| `POST` | `/dashboard/api/media/edit` | `media_edit()` → `scripts/image-optimizer.sh` | `{ok, name}`; multipart `id`, `mode` (`replace`/`copy`), `file`. `404`, `403`, `409`, `415` as text. See [media-admin.md](media-admin.md#9-image-editor) |
+| `POST` | `/dashboard/api/media/cutout` | `background_remove()` | `image/png`, the JPEG in the body without its background; `502` with the reason as text when off or the service fails |
 
 ### Theme assets
 
@@ -269,4 +275,4 @@ theme's own `assets/` ([themes.md](themes.md#7-theme-uploads-and-wbmp-conversion
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

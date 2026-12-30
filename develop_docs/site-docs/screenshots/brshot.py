@@ -16,7 +16,9 @@ UPLOADED = os.path.join(HERE, "uploaded.json")
 # Numbered callouts drawn over the page before a capture: a box around the
 # element and a round badge with its number at the box's top-left corner.
 ANNOTATE_JS = """
-(marks) => {
+([marks, root]) => {
+  // An open <dialog> covers everything outside it: the callouts go inside.
+  const parent = document.querySelector(root);
   document.querySelectorAll('.br-doc-mark').forEach(e => e.remove());
   const missing = [];
   marks.forEach((m, i) => {
@@ -61,8 +63,8 @@ ANNOTATE_JS = """
       background: '#ffb000', color: '#111', font: 'bold 16px/28px sans-serif',
       borderRadius: '50%', boxShadow: '0 0 0 2px #111'
     });
-    document.body.appendChild(box);
-    document.body.appendChild(tag);
+    parent.appendChild(box);
+    parent.appendChild(tag);
   });
   return missing;
 }
@@ -150,10 +152,10 @@ class Shooter:
         example ones: these pictures are published on the site."""
         self.page.evaluate(ANON_JS, ANON_MAP)
 
-    def shot(self, name, marks=None, full_page=False, clip_sel=None, clip=None):
+    def shot(self, name, marks=None, full_page=False, clip_sel=None, clip=None, root="body"):
         self.anonymize()
         if marks:
-            missing = self.page.evaluate(ANNOTATE_JS, marks)
+            missing = self.page.evaluate(ANNOTATE_JS, [marks, root])
             if missing:
                 print(f"  ! {name}: no element for {missing}")
             self.page.wait_for_timeout(100)

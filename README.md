@@ -90,6 +90,8 @@ the dashboard.
 - Drafts, autosave, and translation of an entry into the site's other languages
 - A media library that makes every size each epoch needs (JPEG for modern browsers, small GIFs
   for old ones) from a single upload
+- An image editor in the library: crop, hide sensitive areas, draw, write text, rotate, adjust the
+  color and remove the background
 
 **For administrators**
 
@@ -97,7 +99,8 @@ the dashboard.
 - A theme customizer with a live preview for each epoch: colors, logo, banner, footer, fonts and CSS
 - A preview of any page as each epoch renders it, without old hardware
 - Signed updates from the dashboard, with rollback
-- Extensions: separate programs that add their own pages to the dashboard
+- Extensions: separate programs that add their own pages to the dashboard, updated and restarted
+  with one click
 
 **Under the hood**
 
@@ -156,10 +159,9 @@ These are next, in order of priority:
 
 1. RSS and JSON feeds
 2. A news and blog API for client applications
-3. An image editor in the media library: crop, draw, highlight, rotate, color
-4. A RealPlayer video server
-5. Content and comments through a Micro-BBS
-6. Chat over IRC
+3. A RealPlayer video server
+4. Content and comments through a Micro-BBS
+5. Chat over IRC
 
 ## Project layout
 

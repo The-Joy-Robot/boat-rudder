@@ -2,6 +2,7 @@
 #include "mongodb_manager.h"
 #include "../utils/entry_section.h"
 #include "../utils/log.h"
+#include "../utils/shutdown.h"
 #include <bson/bson.h>
 #include <mongoc/mongoc.h>
 #include <pthread.h>
@@ -23,6 +24,8 @@ typedef struct {
 // One ranking per section (entry_section.h): the blog's categories by the
 // blog's visits, the news' by the news'.
 #define MAX_SECTIONS 8
+
+#define STOP_TIMEOUT_SECS 1   // it only reads: nothing is lost by not waiting
 
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static Ranked *g_ranked[MAX_SECTIONS];       // most visited first; guarded by g_lock
@@ -205,7 +208,10 @@ void category_ranking_stop(void) {
     pthread_mutex_lock(&g_wake_lock);
     pthread_cond_signal(&g_wake);
     pthread_mutex_unlock(&g_wake_lock);
-    pthread_join(g_thread, NULL);
+    if (!shutdown_join(g_thread, STOP_TIMEOUT_SECS)) {
+        LOG_WARN("category ranking: still reading MongoDB - not waiting for it");
+        return;
+    }
     pthread_mutex_lock(&g_lock);
     for (size_t si = 0; si < MAX_SECTIONS; si++) {
         free(g_ranked[si]);

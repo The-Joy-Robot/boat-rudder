@@ -37,7 +37,7 @@ docPage({ link: "docs-theming", blocks: [
         "Percent widths: before HTML 4.0, <img width=\"50%\"> draws the picture zero pixels wide. Retro image widths are pixels, computed from the file.",
         "pre on early engines: Mosaic 1.x and Cello do not reliably keep pre's line breaks, so epoch 1 ends each code line with <br>.",
         "Cello and images: it has no dependable inline images, so it is classified as epoch 0.",
-        "WML anchors: <a> may contain only text, br and img - <b> inside <a> fails, <b> around <a> is fine.",
+        "WML anchors: &lt;a&gt; may contain only text, br and img - &lt;b&gt; inside &lt;a&gt; fails, &lt;b&gt; around &lt;a&gt; is fine.",
         "WML strictness: one stray <p> inside a template's <p>, a <span> or a lone $ and a strict phone shows a blank deck. Paragraph text is rebuilt for WML by wml_safe_paragraph_text(); your templates must be valid on their own.",
         "Size: a WML page is cut at 860 compiled bytes. Every byte of a WML template is paid on every page - keep them short.",
     ], [
@@ -46,7 +46,7 @@ docPage({ link: "docs-theming", blocks: [
         "Anchos en porcentaje: antes de HTML 4.0, <img width=\"50%\"> dibuja la imagen con cero píxeles de ancho. Los anchos de imagen retro van en píxeles, calculados a partir del archivo.",
         "pre en motores tempranos: Mosaic 1.x y Cello no conservan bien los saltos de línea de pre, así que la época 1 termina cada línea de código con <br>.",
         "Cello y las imágenes: no tiene imágenes en línea confiables, así que se clasifica como época 0.",
-        "Anclas WML: <a> solo puede contener texto, br e img; <b> dentro de <a> falla, <b> alrededor de <a> funciona.",
+        "Anclas WML: &lt;a&gt; solo puede contener texto, br e img; &lt;b&gt; dentro de &lt;a&gt; falla, &lt;b&gt; alrededor de &lt;a&gt; funciona.",
         "Rigidez de WML: un <p> de más dentro del <p> de una plantilla, un <span> o un $ suelto, y un teléfono estricto muestra un deck en blanco. El texto de los párrafos se reconstruye para WML con wml_safe_paragraph_text(); tus plantillas tienen que ser válidas por sí solas.",
         "Tamaño: una página WML se corta a los 860 bytes compilados. Cada byte de una plantilla WML se paga en cada página; mantenlas cortas.",
     ]),
@@ -94,7 +94,7 @@ docPage({ link: "docs-theming", blocks: [
         "Real browsers win: the preview is drawn by Chrome. Before a release, open the pages in an emulator or on real hardware - Mosaic, Netscape 4, Lynx, a WAP emulator.",
     ], [
         "En el panel: Site > Epoch preview muestra cada época en el navegador, y el personalizador de temas tiene vista previa WAP.",
-        "Validá WML contra el DTD de WML 1.1 (el wml_1.1.dtd del WAP Forum, que no está en el repositorio), no solo que esté bien formado: las dos correcciones de WML de build_epoch_response.c se encontraron así.",
+        "Valida WML contra el DTD de WML 1.1 (el wml_1.1.dtd del WAP Forum, que no está en el repositorio), no solo que esté bien formado: las dos correcciones de WML de build_epoch_response.c se encontraron así.",
         "Mandan los navegadores reales: la vista previa la dibuja Chrome. Antes de publicar una versión, abre las páginas en un emulador o en hardware real: Mosaic, Netscape 4, Lynx, un emulador WAP.",
     ]),
     shot("guide-epoch-preview",

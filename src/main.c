@@ -13,6 +13,7 @@
 #include "modules/analytics/geoip.h"
 #include "utils/config_loader.h"
 #include "utils/log.h"
+#include "utils/shutdown.h"
 #include "utils/version.h"
 #include "wap_gateway/wap_gateway.h"
 #include "web_server/server_listener.h"
@@ -215,14 +216,21 @@ int main(int argc, char *argv[]) {
     while (atomic_load(&running)) sleep(1);
 
     LOG_INFO("Shutting down...");
+    shutdown_begin();
+    extensions_stop_begin();   // they finish while the threads below are waited for
     category_ranking_stop();
     mailer_stop();
     extensions_stop();
     wap_gateway_stop();
     server_stop();
+    if (shutdown_abandoned()) {
+        // exit() would free what the threads left behind are using.
+        fflush(NULL);
+        _exit(EXIT_SUCCESS);
+    }
     geoip_cleanup();
     translator_cleanup();
-    mongodb_manager_cleanup();
+    // The MongoDB pool ends with the process (see mongodb_manager_init()).
     free(root_directory);
 
     return EXIT_SUCCESS;

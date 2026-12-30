@@ -23,6 +23,7 @@ typedef enum {
     EXTENSION_DISABLED,   // found, valid, switched off
     EXTENSION_STARTING,   // process launched, socket not answering yet
     EXTENSION_RUNNING,    // socket answers
+    EXTENSION_STOPPING,   // asked to exit - to stay off, or to start again
     EXTENSION_FAILED,     // kept exiting, or could not be launched - see `problem`
     EXTENSION_INVALID,    // manifest unusable - see `problem`; can't be enabled
 } ExtensionState;
@@ -31,7 +32,8 @@ typedef struct {
     char name[EXTENSION_NAME_MAX + 1];
     char title[81];
     char description[241];
-    char version[33];
+    char version[33];        // the installed manifest's: what the next start runs
+    char running_version[33]; // the manifest's when the process was launched, "" = no process
     char nav_label[81];      // "" = no entry in the dashboard menu
     char nav_path[129];      // below /dashboard/ext/<name>, starts with '/'
     int  enabled;
@@ -45,7 +47,11 @@ typedef struct {
 // Returns 0, or -1 if the supervisor could not start.
 int extensions_start(void);
 
-// Stops every extension process (SIGTERM, then SIGKILL) and the supervisor.
+// Stopping, in two calls so that main() can stop other things meanwhile: the
+// first ends the supervisor and sends SIGTERM to every extension process, the
+// second waits for them, up to 3 s after that signal and within the shutdown's
+// common limit (utils/shutdown.h), and kills the ones left.
+void extensions_stop_begin(void);
 void extensions_stop(void);
 
 // Re-reads ./extensions/: picks up extensions installed since, drops the
@@ -63,6 +69,12 @@ int extensions_get(const char *name, ExtensionInfo *out);
 // Persists the choice and starts or stops the process accordingly.
 // Returns 0, -1 for an unknown or invalid extension, -2 on a DB error.
 int extensions_set_enabled(const char *name, int enabled);
+
+// Re-reads ./extensions/ and replaces the process of an enabled extension
+// with a new one, which runs whatever version is installed now: an update, or
+// a plain restart. Also retries a failed one. Returns 0, or -1 for an
+// unknown, invalid or disabled extension.
+int extensions_restart(const char *name);
 
 typedef struct {
     const char *method;

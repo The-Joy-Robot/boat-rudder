@@ -175,8 +175,10 @@ boat-rudder/
 │       ├── entry_section.c/h            # The dated sections: blog (/blog) and news (/news)
 │       ├── related_ids.c/h              # extra_data id lists of related-posts / entry-index
 │       ├── text_excerpt.c/h             # Byte-bounded excerpt of a summary (WML, featured news)
+│       ├── html_safe.c/h                # Text, addresses and rich text of writers, made safe for a page
 │       ├── terminal_session.c/h         # terminal block: prompts, commands, output, token colors
 │       ├── translator.c/h               # Azure AI Translator for the entry editor
+│       ├── background_remover.c/h       # rembg / remove.bg for the image editor
 │       ├── theme_catalog.c/h            # Theme discovery/validation under html/themes/
 │       ├── generate_url_theme.c/h       # Template path: html/themes/<theme>/ → html/templates/
 │       ├── code_highlight.c/h           # Server-side syntax highlighting (code-highlighting.md)
@@ -292,9 +294,9 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
   logged and the server continues.
 - `server_start()` returns once the listeners are up (the accept loop runs on its own thread),
   so `main()` then sleeps in a 1 s loop until `running == 0`.
-- Shutdown order: `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
-  `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()` →
-  `mongodb_manager_cleanup()`. See [data-flow.md](data-flow.md#7-shutdown).
+- Shutdown order: `extensions_stop_begin()` → `category_ranking_stop()` → `mailer_stop()` → `extensions_stop()` →
+  `wap_gateway_stop()` → `server_stop()` → `geoip_cleanup()` → `translator_cleanup()`.
+  The MongoDB pool ends with the process. See [data-flow.md](data-flow.md#7-shutdown).
 
 ### `web_server/server_listener.c`
 - `server_start()`: `calloc`s the per-IP table (`ddos_max_ips` entries), starts the
@@ -316,9 +318,9 @@ artwork), `data/mongo_example.c` and `data/querys.json` (scratch examples), and 
     connections are closed without a handshake (see [security.md](security.md#connection-level-defenses)).
 - `ip_table_cleanup_thread()`: every `ddos_cleanup_interval_secs`, lifts expired bans and frees
   entries idle for `ddos_ip_stale_secs`; woken early by `server_stop()` through a condition variable.
-- `server_stop()`: stops and joins the accept thread, waits (≤ 10 s, via `pthread_cond_t`) for
-  active connections before freeing `ssl_ctx` - preventing a use-after-free with in-flight TLS
-  handshakes - then stops the cleanup thread and frees the table.
+- `server_stop()`: stops and joins the accept thread, waits (≤ 3 s, via `pthread_cond_t`) for
+  active TLS connections and stops the cleanup thread. With no connection left it frees `ssl_ctx`
+  and the table; otherwise it frees neither and `main()` ends the process with `_exit()`.
 - For each accepted connection, allocates `thread_args`, optionally wraps the socket in `SSL_new()`, and spawns a detached `pthread` (2 MiB stack).
 
 ### `web_server/connection.c`
@@ -366,7 +368,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
 - Finds extensions in `extensions/<name>/extension.conf`, keeps which are enabled
   (`cms_extensions.c`, collection `extensions`), and runs a **supervisor thread** that starts the
   program of every enabled one, restarts it with backoff and stops it on disable/shutdown
-  (`extensions_start()`/`extensions_stop()` from `main.c`).
+  (`extensions_start()`, `extensions_stop_begin()`/`extensions_stop()` from `main.c`).
 - `extensions_forward()` sends a `/dashboard/ext/<name>/…` request to the extension's Unix
   socket (`run/extensions/<name>.sock`) with the verified user in `X-BR-*` headers; the router's
   `serve_extension()` turns the answer into a page, a redirect or JSON.
@@ -410,7 +412,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
 - **Analytics**: `analytics_track_visit()` is called for every request before dispatch; it
   filters itself (GET only, no bots, no static assets, nothing under `/dashboard`) - see
   [analytics.md](analytics.md).
-- `get_query_param(params, count, key)`: looks up a parsed query parameter by name (used by `/gallery/<id>?img=N`, `/dashboard/api/media/contents?directory=&start=&end=`, `/dashboard/analytics?period=…`, …).
+- `get_query_param(params, count, key)`: looks up a parsed query parameter by name (used by `/gallery/<id>?img=N`, `/dashboard/api/media/contents?directory=&start=&end=&q=`, `/dashboard/analytics?period=…`, …).
 - The complete route table, with guards and handlers, is in [routes.md](routes.md). Summary of
   `GET`/`HEAD`:
   - `/` → dynamic, epoch-aware home page (see [rendering.md](rendering.md)).
@@ -418,6 +420,7 @@ Both `ssl_read` and `plain_read` share the `read_func_t` signature so the rest o
   - `/dashboard` → requires a valid session cookie, otherwise redirects to `/login`.
   - `/dashboard/media` → media admin page (session required). See [media-admin.md](media-admin.md).
   - `/dashboard/api/media/contents` → paginated media grid (HTML fragment, session required).
+  - `/dashboard/api/media/item` → one photo card, by its stored address (session required).
   - `/dashboard/api/media/modal` → media picker modal (HTML, session required).
   - `/gallery/<id>` → public gallery page per epoch; epoch 3: thumbnail grid with lightbox; epochs 1-2: paginated viewer (main image + prev/next + thumbnail strip); epochs -1/0: a QR code encoding this same page's public URL, since neither a WAP phone nor a text-only browser can show the photos regardless of layout - see [rendering.md](rendering.md).
   - `/blog` → blog list page via `blog_list()` + `buildBlogListWebSiteAtUrl(epoch, title, content, "/blog", category_menu)`.
@@ -673,4 +676,4 @@ The complete description, including known gaps, is [security.md](security.md). I
 For contact or more information:
 
 **Jonathan Pablo Toledo Moya**
-theretrocenter.com@gmail.com
+info@thejoyrobot.com

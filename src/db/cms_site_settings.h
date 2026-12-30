@@ -98,6 +98,24 @@ void cms_get_translate_settings(CmsTranslateSettings *out);
 int cms_update_translate_settings(const char *provider, const char *azure_key, const char *azure_region,
                                   const char *local_url, const char *local_key);
 
+// site_settings.cutout_provider: what the image editor removes backgrounds
+// with ("" off, "rembg" a rembg server, "removebg" the remove.bg service),
+// always through the server.
+#define CUTOUT_REMBG_URL_DEFAULT "http://localhost:7000"
+typedef struct {
+    char provider[16];
+    char removebg_key[128];
+    char rembg_url[256];
+} CmsCutoutSettings;
+
+// Fills `out`: provider "" and rembg_url CUTOUT_REMBG_URL_DEFAULT where
+// unset/unreachable, "" for the key.
+void cms_get_cutout_settings(CmsCutoutSettings *out);
+
+// $set of the three fields, upserted; a NULL `removebg_key` keeps the stored
+// one. Returns 0 on success, -1 on a DB error or if mongodb is not ready.
+int cms_update_cutout_settings(const char *provider, const char *removebg_key, const char *rembg_url);
+
 #define SITE_SECRET_BYTES 32
 
 // The site's secret key: 32 random bytes generated once (libsodium) and kept
